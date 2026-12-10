@@ -1,0 +1,24 @@
+# --- runtime state and logs (machine-local) ---
+sync-state.json
+*.log
+
+# --- Windows shortcuts (binary, contain local absolute paths) ---
+*.lnk
+
+# --- launcher with hard-coded local absolute path ---
+StartupLauncher.vbs
+
+# --- build outputs: single-file exe is published as a GitHub Release asset ---
+*.exe
+sea-config.json
+sea-prep.blob
+
+# --- temporary verification / debugging scripts ---
+_*.js
+_dump.html
+_dump.err
+
+# --- common ---
+node_modules/
+.DS_Store
+Thumbs.db

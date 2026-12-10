@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中国法律知识库 · 桌面版</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="icon.ico">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+</head>
+<body>
+
+<div id="boot">
+  <div class="boot-card">
+    <div class="boot-logo">律</div>
+    <h1>中国法律知识库</h1>
+    <p class="boot-sub">离线桌面版 · 正在载入语料</p>
+    <div class="boot-bar"><i></i></div>
+    <p class="boot-tip" id="boot-tip">正在解压 353 部法律全文…</p>
+  </div>
+  <noscript><p class="boot-tip" style="color:var(--accent);max-width:420px">当前环境未启用 JavaScript。请双击桌面「中国法律知识库」快捷方式，以独立窗口打开本应用。</p></noscript>
+</div>
+
+<!-- 仅在浏览器访问本地站点且尚未安装时显示；安装后由系统接管窗口框架 -->
+<div id="install-tip" hidden>
+  <span class="it-txt">去掉顶部白条：安装为无边框应用，窗口按钮将移到右上角</span>
+  <button class="it-btn" id="install-now">安装无边框窗口</button>
+  <button class="it-x" id="install-dismiss" title="暂不安装">×</button>
+</div>
+
+<div id="shell" hidden>
+
+  <header id="topbar">
+    <div class="brand">
+      <div class="brand-mark">律</div>
+      <div class="brand-txt"><b>中国法律知识库</b></div>
+    </div>
+
+    <div class="searchbox">
+      <span class="s-icon">⌕</span>
+      <input id="q" type="search" autocomplete="off" spellcheck="false"
+             placeholder="检索法规 / 条文；或直接输入「民法典472条」按条号定位">
+      <button id="q-clear" title="清空 (Esc)" hidden>×</button>
+      <kbd>Ctrl K</kbd>
+    </div>
+
+    <div class="tools">
+      <button class="tbtn" id="btn-online" title="联网补充法条 (Alt N)">⇅</button>
+      <button class="tbtn" id="btn-theme" title="切换主题 (浅色 / 深色 / 跟随系统)">◐</button>
+      <button class="tbtn" id="btn-font" title="切换正文字号">A<sup>+</sup></button>
+      <button class="tbtn" id="btn-print" title="打印 / 另存为 PDF (Ctrl P)">⎙</button>
+      <button class="tbtn" id="btn-about" title="关于与快捷键">?</button>
+    </div>
+
+    <!-- 可拖拽空白：非无边框模式下占满剩余宽度，使功能按钮紧随搜索框 -->
+    <div class="titlebar-drag" id="titlebar-drag"></div>
+    <!-- 无边框模式（WCO）：右上角让位给系统绘制的「最小化 / 最大化 / 关闭」 -->
+    <div class="wco-controls" aria-hidden="true"></div>
+    <!-- 便携版原生无边框：网页自绘窗口按钮，仅在 exe 去边框成功后显示 -->
+    <div class="win-controls" id="win-controls" aria-label="窗口控制">
+      <button class="wbtn" data-win="min" title="最小化">─</button>
+      <button class="wbtn" data-win="max" title="最大化 / 还原">□</button>
+      <button class="wbtn wbtn-close" data-win="close" title="关闭">×</button>
+    </div>
+  </header>
+
+  <main id="workspace">
+
+    <!-- 左：导航树 -->
+    <aside id="nav">
+      <div class="nav-quick" id="nav-quick">
+        <button data-view="official"     class="nq on"><span>▤</span>法规目录<i id="cnt-off">0</i></button>
+        <button data-view="graph"        class="nq"><span>◈</span>关系图谱<i id="cnt-graph">0</i></button>
+        <button data-view="favorites"    class="nq"><span>★</span>我的收藏<i id="cnt-fav">0</i></button>
+        <button data-view="history"      class="nq"><span>◷</span>阅读历史<i id="cnt-his">0</i></button>
+        <button data-view="notes"        class="nq"><span>✎</span>我的笔记<i id="cnt-note">0</i></button>
+        <button data-view="supplements"  class="nq"><span>⇅</span>联网补充<i id="cnt-sup">0</i></button>
+      </div>
+
+      <div class="nav-sec-title"><span>检索历史</span><button id="clear-searches" title="清空检索历史">清空</button></div>
+      <div id="search-history" class="nav-history"></div>
+
+      <div class="nav-sec-title"><span id="tree-title">法规目录 · 按效力层级</span><button id="tree-toggle" title="全部展开 / 折叠">展开</button></div>
+      <div class="tree-filter"><input id="tree-q" type="search" placeholder="筛选分类或本地法律名称…" autocomplete="off"></div>
+      <div id="tree" class="tree"></div>
+    </aside>
+
+    <div class="splitter" id="sp-nav" title="拖动调整宽度，双击复位"></div>
+
+    <!-- 中：结果列表 -->
+    <section id="results">
+      <div class="res-head">
+        <div class="res-title"><h2 id="res-h2">全部法律</h2><span id="res-count"></span></div>
+        <div class="filters" id="filters"></div>
+        <div class="res-sub" id="res-sub"></div>
+      </div>
+      <div id="res-list" class="res-list"></div>
+    </section>
+
+    <div class="splitter" id="sp-res" title="拖动调整宽度，双击复位"></div>
+
+    <!-- 右：阅读器 -->
+    <section id="reader">
+      <div id="reader-empty" class="reader-empty">
+        <div class="re-mark">⚖</div>
+        <h2>选择一部法规开始阅读</h2>
+        <p>本地全文已并入法规目录：点带 ★ 的条目直接阅读全文，或在左栏「★ 本地全文」分组中逐部浏览；也可输入「民法典472条」按条号直达。</p>
+        <div class="re-tips">
+          <div><kbd>Ctrl K</kbd> 聚焦检索</div>
+          <div><kbd>Ctrl D</kbd> 收藏当前法律</div>
+          <div><kbd>Alt N</kbd> 联网补充法条</div>
+          <div><kbd>Esc</kbd> 清空检索 / 关闭弹窗</div>
+        </div>
+      </div>
+
+      <article id="official-doc" hidden>
+        <div class="rd-bar">
+          <button class="rd-btn" id="od-back" title="返回目录">← 目录</button>
+          <div class="rd-spacer"></div>
+          <button class="rd-btn" id="od-copy" title="复制官方原文链接">⧉ 复制链接</button>
+          <button class="rd-btn" id="od-local" title="阅读本地已收录的全文" hidden>★ 阅读本地全文</button>
+          <button class="rd-btn" id="od-open" title="在浏览器打开官方原文">↗ 官方原文</button>
+        </div>
+        <div class="rd-scroll" id="od-scroll">
+          <h1 id="od-title"></h1>
+          <div class="rd-meta" id="od-meta"></div>
+          <div id="od-body" class="rd-body"></div>
+        </div>
+      </article>
+
+      <article id="reader-doc" hidden>
+        <div class="rd-bar">
+          <button class="rd-btn" id="rd-back" title="返回列表">← 目录</button>
+          <div class="rd-spacer"></div>
+          <button class="rd-btn" id="rd-fav" title="收藏 / 取消收藏 (Ctrl D)">☆ 收藏</button>
+          <button class="rd-btn" id="rd-note" title="为整部法律添加笔记">✎ 笔记</button>
+          <button class="rd-btn" id="rd-online" title="联网核查并补充法条 (Alt N)">⇅ 联网补充</button>
+          <button class="rd-btn" id="rd-copy" title="复制全文为 Markdown">⧉ 复制</button>
+          <button class="rd-btn" id="rd-export" title="导出为 .md 文件">↓ 导出</button>
+          <button class="rd-btn" id="rd-print" title="打印 / 另存为 PDF">⎙</button>
+        </div>
+        <div class="rd-scroll" id="rd-scroll">
+          <h1 id="rd-title"></h1>
+          <div class="rd-meta" id="rd-meta"></div>
+          <details class="rd-toc" id="rd-toc"><summary>目录 <span id="rd-toc-n"></span></summary><ul id="rd-toc-ul"></ul></details>
+          <div id="rd-body" class="rd-body"></div>
+          <div class="rd-end" id="rd-end">— 全文完 —</div>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <footer id="statusbar">
+    <div class="sb-left"><span class="dot"></span><span id="sb-stat">正在载入…</span></div>
+    <div class="sb-mid" id="sb-snapshot"></div>
+    <div class="sb-right"><span id="sb-net" class="sb-net">○ 离线</span><span id="sb-mode">浅色</span><button id="sb-disclaimer">免责声明</button></div>
+  </footer>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<div id="modal-mask" class="modal-mask" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3 id="modal-title"></h3><button id="modal-x" title="关闭">×</button></div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-foot" id="modal-foot"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="official.js"></script>
+<script src="graph.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
