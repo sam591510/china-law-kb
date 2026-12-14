@@ -15,9 +15,10 @@ Windows 下可打包成**单文件 exe**，双击即用，不需要安装 Node�
 从本仓库 [Releases](https://github.com/sam591510/china-law-kb/releases) 下载 `ChinaLawKB.exe`（约 87 MB），双击运行。
 
 - 内嵌 Node 运行时、`app/` 全部静态资源、本机 HTTP 服务与自动同步轮询，无需任何外部依赖。
-- 首次启动自动探测／复用 `127.0.0.1:18730`，拉起 Edge／Chrome 独立应用窗口。
-- 便携版在别人机器上会自动走**原生无边框**：网页自绘最小化／最大化／关闭按钮；若系统策略不允许去边框，会自动降级为普通系统标题栏（不会出现关不掉窗口的情况）。
-- 关闭窗口后服务仍在后台每 3 分钟轮询官方更新，下次打开即可看到自动入库的记录。
+- 首次启动自动探测／复用 `127.0.0.1:18730`，拉起 Edge 独立应用窗口；找不到 Edge 时退回系统默认浏览器（普通标签页）。
+- **启动模式自动选择**：先在系统 Edge `User Data` 与 `%LOCALAPPDATA%\ChinaLawKB\EdgeProfile` 中查找已安装 PWA 资源，命中则以 `--app-id=` 启动（使用 manifest 声明的全尺寸图标）；否则以 `--app=` + 便携专属 profile 启动，走**原生无边框**，由网页自绘最小化／最大化／关闭按钮。若系统策略不允许去边框，会自动降级为普通系统标题栏（不会出现关不掉窗口的情况）。
+- **有边框版**：把 exe 另存为**文件名含「有边框」或 `Framed`**，在便携 `--app=` 路径下使用标准系统标题栏与边框，不去 `WS_CAPTION`、不显示自绘窗口按钮；内嵌资源、18730 服务、自动同步等其余行为完全一致。适合组策略限制 PowerShell／Win32 调用、或偏好原生窗口的环境。若本机已安装 PWA，仍会优先走 `--app-id=` 的 WCO 窗口（见下方「窗口模式」）。
+- 关闭窗口后服务仍在后台每 3 分钟轮询官方更新，下次打开即可看到自动入库的记录；便携版状态与 profile 一律写入 `%LOCALAPPDATA%\ChinaLawKB\`，不写 exe 所在目录。
 
 > 仓库本身**不包含 exe**（见 `.gitignore`），可执行文件只通过 Release 附件分发。
 
@@ -37,9 +38,11 @@ node sea-entry.js
 
 | 参数 | 作用 |
 | --- | --- |
-| `--port=N` | 强制自起服务在端口 N（不复用已有服务），便于并行测试 |
+| `--port=N` | 强制自起服务在端口 N（不复用已有服务），便于并行测试；若 N 被占用，会在 `N`～`N+19` 内顺延 |
 | `--no-browser` | 只起服务、不打开浏览器 |
-| `--no-frameless` | 禁用原生无边框，排查窗口兼容问题时使用 |
+| `--no-frameless` / `--framed` | 禁用原生无边框，使用标准系统标题栏；exe 文件名含「有边框 / Framed」时自动等效于此参数 |
+
+端口非默认时，服务端会在返回 `.html/.js/.css` 前把资源内的 `127.0.0.1:18730` 改写为实际端口，保证联网状态与 `/api/*` 仍可用。
 
 ### 方式三：本地服务 + PWA（开发／调试）
 
@@ -55,13 +58,23 @@ node sync-service.js
 
 ## 主要功能
 
+### 近期更新（2026-12-14）
+
+| 更新项 | 说明 |
+| --- | --- |
+| 有边框版 exe | 文件名含「有边框 / Framed」即自动启用标准系统边框，或显式传 `--framed`；`/health` 增加 `framed` 字段 |
+| 图谱定位与聚焦 | 阅读器／官方条目新增「◈ 定位图谱」；聚合节点详情新增「只看这一组」 |
+| 启动模式与图标清晰度 | 优先以 `--app-id=` 使用 PWA manifest 的全尺寸图标；补齐 16～512 共 9 档 PNG 图标，`icon.ico` 改为按尺寸矢量重绘 |
+| 构建稳定性 | `build-exe.js` 优先复用本机 npx 缓存中的 postject，规避 npm registry 502；可用 `NPM_REGISTRY` 切镜像 |
+| 缓存版本 | Service Worker 壳缓存升至 `v16`，覆盖全部新增图标 |
+
 - **统一法规目录**：按效力层级／门类的多级分类树（34 个分类节点）。本地全文已并入官方目录，带 ★ 的条目点开即可阅读全文，正文顶部附官方权威元信息；尚未收录全文的条目明确标注「本库暂无该法规全文」，只展示元信息与同步记录，不显示空壳正文。
 - **检索**：法规标题＋条文全文检索，多关键词为「同时包含」；结果分「标题匹配」「条文命中」两组，点击条文直接跳转到阅读器并高亮，保留前后条文。
 - **条号定位**：直接输入 `民法典472条`、`刑法第13条`、`劳动合同法 第 10 条` 等即可定位；未命中时列出条号最接近的若干条。
 - **阅读器**：章节目次、条文收藏、整部法律笔记、阅读历史、检索历史、复制为 Markdown、导出 `.md`、打印／另存 PDF、浅色／深色／跟随系统主题、正文字号切换、三栏宽度可拖拽调整。
-- **关系图谱**（Canvas 2D）：法律级全局图与条文级下钻图；边来自跨法引用 `《X法》第N条`、本法内引用、门类归属与制定机关；节点缓慢流动、可拖拽、滚轮缩放、拖动平移、单击选中、双击打开、条号检索直达并高亮；提供「适应窗口」复位、门类／机关／孤立点开关；遵循 `prefers-reduced-motion`。
+- **关系图谱**（Canvas 2D）：法律级全局图与条文级下钻图；边来自跨法引用 `《X法》第N条`、本法内引用、门类归属与制定机关；节点缓慢流动、可拖拽、滚轮缩放、拖动平移、单击选中、双击打开、条号检索直达并高亮；提供「适应窗口」复位、门类／机关／孤立点开关；遵循 `prefers-reduced-motion`。阅读器与官方条目工具栏新增「◈ 定位图谱」，先回到全局法律级，再以「目标法规 + 一度关联」为范围缓动居中并放大，其余节点压暗；点空白处或 `Esc` 返回全局视图。门类／机关等聚合节点的详情卡新增「只看这一组」，仅绘制该节点及其直接下属与组内连线，同样支持 `Esc` / 点空白退出。
 - **联网补充与自动同步**：服务端 3 分钟轮询国家法律法规数据库，前端 20 秒拉取 `/api/changes`，检测新公布法律、修订版本、效力状态变更后**自动入库，无需手动添加**；也可点顶栏 ⇅ 手动检索官方最新条目。所有上游请求经本机 `127.0.0.1` 代理转发，解决 `file://` 的 CORS 限制。
-- **无边框窗口**：已安装 PWA 走 WCO；便携版走 PowerShell 反射调用 Win32 去掉 `WS_CAPTION`，成功后才显示自绘窗口按钮，任一步失败自动降级。
+- **窗口模式**：三种路径按环境自动选择 —— ① 已安装 PWA：以 `--app-id=` 启动，走 Window Controls Overlay，并使用 manifest 声明的全尺寸图标；② 便携版无 PWA：以 `--app=` 启动，PowerShell `-EncodedCommand` 反射调用 Win32 去掉 `WS_CAPTION`，成功后才显示自绘窗口按钮，任一步失败自动降级；③ 有边框版（`--framed` 或文件名标记）：保留标准系统标题栏。之所以优先 ①，是因为 `--app=` 模式下 Chromium 只用站点 favicon 作窗口／任务栏图标，而 favicon 缓存最大 32px，48/64px 位置会把 16px 帧拉伸，图标必然发糊。边界：`--framed` 与文件名标记只作用于 ② 的便携分支，命中 ① 时不改变 PWA 的 WCO 外观，但同样不会触发 Win32 去边框。
 
 ### 快捷键
 
@@ -73,7 +86,7 @@ node sync-service.js
 | `Ctrl P` | 打印／另存为 PDF |
 | `Alt N` | 打开联网补充 |
 | `Alt ←` | 返回法规目录 |
-| `Esc` | 清空检索／关闭弹窗 |
+| `Esc` | 清空检索／关闭弹窗；图谱中退出「定位图谱」或「只看这一组」聚焦 |
 
 ---
 
@@ -99,15 +112,17 @@ node sync-service.js
 | `app/data.js` | 离线全文语料（gzip + base64） |
 | `app/official.js` | 官方目录快照（gzip + base64） |
 | `app/graph.js` | 关系图谱节点／边与预算坐标（gzip + base64） |
-| `app/sw.js` | Service Worker 离线缓存；**改动 `app/` 下资源后请递增 `CACHE` 版本号** |
-| `app/manifest.webmanifest` | PWA 清单，`display_override: window-controls-overlay` |
-| `app/winctl.ps1` | 便携版原生无边框所用的 Win32 反射调用脚本 |
-| `sea-entry.js` | 单文件 exe 入口：内嵌静态服务、上游代理、自动同步、窗口控制 |
+| `app/icon-*.png` | 16/32/48/64/96/128/192/256/512 共 9 档图标，供 favicon、PWA manifest 与 exe 内嵌资源使用 |
+| `app/sw.js` | Service Worker 离线缓存（`china-law-kb-shell-v16`，缓存全部图标）；**改动 `app/` 下资源后请递增 `CACHE` 版本号** |
+| `app/manifest.webmanifest` | PWA 清单，`display_override: window-controls-overlay`；声明 9 档 `any` 图标 + 1 档 `maskable` |
+| `app/winctl.ps1` | 便携版原生无边框所用的 Win32 反射调用脚本（经 `-EncodedCommand` 传入，不落盘） |
+| `sea-entry.js` | 单文件 exe 入口：内嵌静态服务、上游代理、自动同步、三种窗口启动模式与原生窗口控制 |
 | `sync-service.js` | 独立本地服务（开发／PWA 模式），含 3 分钟轮询 |
 | `build-official.js` | 抓取官方清单与分类树 → `app/official.js` + `official-catalog.json` |
 | `build-graph.js` | 从全文抽取引用关系 → `app/graph.js` + `graph-report.json` |
 | `build-exe.js` | 生成 SEA blob、注入 `node.exe`、改 PE 子系统、写图标 → `中国法律知识库.exe` |
 | `set-exe-icon.py` | 用 Python `ctypes` 调 `UpdateResourceW` 写入天平图标 |
+| `make-icons.py` | 按尺寸矢量重绘 → `app/icon.ico` 的 16/24/32/48/64/128/256 共 7 帧 PNG；`python make-icons.py app --png` 可另导出各帧便于目检 |
 | `*.vbs` | 启动、安装桌面快捷方式、安装无边框窗口、开关机自启等本机脚本 |
 | `.gitignore` | 排除 exe、日志、同步状态、`.lnk`、含本机绝对路径的启动器等 |
 
@@ -118,13 +133,16 @@ node sync-service.js
 ```bash
 node build-official.js   # 需 curl 与网络，刷新官方目录快照
 node build-graph.js      # 离线运行，依赖 app/data.js 与 official-catalog.json
-node build-exe.js        # 生成单文件 exe，需 Node 20+、npx postject（联网）、可选 Python
+node build-exe.js        # 生成单文件 exe，需 Node 20+、postject（优先本机 npx 缓存）、可选 Python
 ```
 
 - `build-graph.js` 会把未解析书名号与低置信度匹配写入 `graph-report.json`，供人工复核，不会把猜测关系混进图谱。
 - `build-exe.js` 会把 `app/` 下**所有文件**作为 SEA assets 内嵌；新增资源后需重新构建 exe。
 - `build-exe.js` 的图标步骤失败不阻断构建（保留默认图标），可单独执行 `python set-exe-icon.py <exe> app/icon.ico` 重试。
-- 构建产物 `sea-config.json`、`sea-prep.blob`、`*.exe` 均不入仓库。
+- **图标清晰度**：旧版 `icon.ico` 的小尺寸帧由 512px 母版直接缩小，约 8px 宽的白色线条缩到 48px 只剩 0.75px，被平均成灰粉色渐变，而桌面／任务栏恰好用 16/32/48 帧，因此观感发糊。`make-icons.py` 改为按尺寸重绘同一图形：线宽 `max(1.25, 0.016×尺寸)` 像素、4x 超采样抗锯齿、窄化过渡带，并对 ≤24px 帧省略内边框与盘中央吊线。改动配色或几何后运行 `python make-icons.py` 重新生成，再对已有 exe 执行 `set-exe-icon.py` 即可（无需重建 SEA blob）。
+- **图标资源同步清单**：新增或替换 `app/icon-*.png` 后，需同步 `app/index.html` 的 favicon 链接、`app/manifest.webmanifest` 的 `icons`、`app/sw.js` 的 `SHELL` 列表与 `CACHE` 版本号、`sea-entry.js` 的 `ASSETS` 映射，最后重跑 `node build-exe.js`；四者任一遗漏都会造成资源 404、离线缓存缺图，或浏览器回退到拉伸的小尺寸图标。
+- **postject 注入**：第 4 步优先复用 `%LOCALAPPDATA%\npm-cache\_npx` 下已下载的 `postject/dist/cli.js`，避免 npm registry 临时 502 使构建中断；缓存缺失时回退 `npx --yes postject`，可用 `NPM_REGISTRY` 环境变量切换镜像。
+- **构建产物** `sea-config.json`、`sea-prep.blob`、`*.exe` 均不入仓库。
 
 ---
 
@@ -134,21 +152,22 @@ node build-exe.js        # 生成单文件 exe，需 Node 20+、npx postject（�
 
 | 路径 | 用途 |
 | --- | --- |
-| `/health` | 服务状态、轮询间隔、基线日期、变更总数、无边框状态 |
+| `/health` | 服务状态、轮询间隔、基线日期、变更总数、`frameless` 无边框状态与 `framed` 有边框模式标记 |
 | `/api/changes?since=<id>` | 增量返回官方变更，前端据此自动入库 |
 | `/api/sync-status` | 同步状态与最近 10 条变更 |
 | `/api/force-check` | 立即触发一次上游检查 |
 | `/api/search` / `/api/latest` | 官方检索、最新公布条目 |
-| `/api/window` | 查询／确保原生无边框窗口，以及最小化、最大化、关闭、拖拽 |
+| `/api/window` | 查询／确保原生无边框窗口，以及最小化、最大化、关闭、拖拽；有边框版不触发 `ensure` |
 
 ---
 
 ## 隐私、边界与免责
 
 - **离线可用**：基础语料全部内嵌，断网也能完整检索与阅读；只有使用「联网补充」「同步官方更新」或点击官方原文链接时才产生网络请求。
-- **数据不外传**：收藏、笔记、阅读历史、检索历史、同步开关都保存在本机浏览器 `localStorage`；`sync-state.json` 只存官方元信息基线，不含任何用户数据，且已被 `.gitignore` 排除。
+- **数据不外传**：收藏、笔记、阅读历史、检索历史、同步开关都保存在本机浏览器 `localStorage`；`sync-state.json` 只存官方元信息基线，不含任何用户数据，且已被 `.gitignore` 排除。exe 便携版把同步状态与 Edge 专用 profile 统一放在 `%LOCALAPPDATA%\ChinaLawKB\`，避免向 exe 所在目录（只读介质、Program Files 等）写入。
 - **官方正文限制**：国家法律法规数据库的详情接口 `content` 为 `null`，正文在受保护附件中，因此本脚本只抓元信息。官方目录里未收录全文的条目不会伪造正文。
 - **自动入库的性质**：检测到新法／修订时入库的是官方元信息记录页，条文正文仍以官方原文为准。
 - **图谱是抽取结果**：法条里没有双链，关系靠 `《X法》第N条` 文本抽取，短名只做精确匹配；未解析项见 `graph-report.json`。
-- **无边框兼容性**：便携版去边框依赖 PowerShell 反射调用 Win32，个别组策略受限环境会自动降级为系统标题栏。
+- **无边框兼容性**：便携版去边框依赖 PowerShell 反射调用 Win32，个别组策略受限环境会自动降级为系统标题栏；若需确定性结果，直接使用文件名含「有边框 / Framed」的 exe 或 `--framed`，功能不受影响。
+- **图标资源**：`icon.ico` 的 7 帧用于桌面／任务栏／资源管理器，`app/icon-*.png` 的 9 档用于 favicon 与 PWA manifest，两套资源由同一套归一化几何生成，互不替代。
 - **许可**：本项目未指定开源许可证。法律法规文本版权归原发布机关所有；源码仅供个人学习、研究与非商业使用，转载与二次分发请先自行确认合规要求。
