@@ -2,7 +2,7 @@
  * 缓存 app shell，使 PWA 在本地同步服务短暂不可用时仍可启动并离线检索。
  * 同源 /api/* 与健康检查不缓存，始终走网络（失败时前端已有降级逻辑）。 */
 "use strict";
-const CACHE = "china-law-kb-shell-v13";
+const CACHE = "china-law-kb-shell-v14";
 const SHELL = [
   "/", "/index.html", "/app.css", "/app.js", "/data.js", "/official.js", "/graph.js",
   "/icon.ico", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"

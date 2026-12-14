@@ -65,6 +65,8 @@
     cx: 0.5, cy: 0.5, scale: 1, fitScale: 1,
     tCx: 0.5, tCy: 0.5, tScale: 1,
     sel: -1, hover: -1,
+    // 只看某一组：当前聚焦的聚合节点索引（-1 表示未聚焦）
+    group: -1, moved: false,
     showCats: true, showOrgs: false, showIsolated: true,
     // 流动动画：尊重系统「减少动态效果」，左栏可开关
     flow: true, reduce: (() => {
@@ -827,7 +829,7 @@
     }
     graphInitNodes(finalNodes);
     GS.nodes = finalNodes; GS.edges = finalEdges; GS.mode = "l0"; GS.lawId = null;
-    GS.sel = -1; GS.hover = -1; GS.needFit = true;
+    GS.sel = -1; GS.hover = -1; GS.group = -1; GS.needFit = true;
   }
   function graphBuildL1(lawId) {
     const law = BY_ID[lawId], p = parseDoc(lawId);
@@ -884,29 +886,37 @@
     });
     graphInitNodes(nodes);
     GS.nodes = nodes; GS.edges = edges; GS.mode = "l1"; GS.lawId = lawId;
-    GS.sel = -1; GS.hover = -1; GS.needFit = true;
+    GS.sel = -1; GS.hover = -1; GS.group = -1; GS.needFit = true;
   }
   function graphProject(n) {
     return [(n.x - GS.cx) * GS.scale + GS.w / 2, (n.y - GS.cy) * GS.scale + GS.h / 2];
   }
-  function graphFit() {
-    if (!GS.nodes.length) return;
+  function graphFit(subset, smooth) {
+    const list = subset && subset.length ? subset : GS.nodes;
+    if (!list.length) return;
     // 用静态锚点算包围盒，避免漂移中的瞬时坐标让每次「适应窗口」结果微抖
     let minX = 1, maxX = 0, minY = 1, maxY = 0;
-    for (const n of GS.nodes) {
+    for (const n of list) {
       const x = n.ox != null ? n.ox : n.x, y = n.oy != null ? n.oy : n.y;
       minX = Math.min(minX, x); maxX = Math.max(maxX, x);
       minY = Math.min(minY, y); maxY = Math.max(maxY, y);
     }
     const bw = Math.max(maxX - minX, 0.001), bh = Math.max(maxY - minY, 0.001);
-    GS.cx = GS.tCx = (minX + maxX) / 2; GS.cy = GS.tCy = (minY + maxY) / 2;
-    // 「适应窗口」是复位操作：当前值与目标值一起到位，避免初次进入时图从小团长出来
-    GS.scale = GS.tScale = clamp(Math.min((GS.w - 90) / bw, (GS.h - 90) / bh), 0.4, 4000);
-    GS.fitScale = GS.scale;   // 滚轮缩放以此为基准限幅，避免倍率被钳死
+    GS.tCx = (minX + maxX) / 2; GS.tCy = (minY + maxY) / 2;
+    GS.tScale = clamp(Math.min((GS.w - 90) / bw, (GS.h - 90) / bh), 0.4, 4000);
+    GS.fitScale = GS.tScale;   // 滚轮缩放以此为基准限幅，避免倍率被钳死
+    // 「适应窗口」是复位操作，当前值与目标值一起到位；聚焦某组时交给缓动丝滑过渡
+    if (!smooth || !GS.motion) { GS.cx = GS.tCx; GS.cy = GS.tCy; GS.scale = GS.tScale; }
     for (const n of GS.nodes) {
       if (n.ox != null) { n.x = n.ox; n.y = n.oy; }
       n.vx = 0; n.vy = 0;
     }
+  }
+  /* 「只看这一组」：聚合节点 + 它的全部直接下属；下属之间的连线也算组内 */
+  function graphGroupSet(i) {
+    const s = new Set([i]);
+    for (const e of GS.edges) { if (e.a === i) s.add(e.b); else if (e.b === i) s.add(e.a); }
+    return s;
   }
   function graphPick(sx, sy) {
     let best = -1, bestD = 1e9;
@@ -1022,8 +1032,9 @@
     const C = graphCss();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const match = graphMatchSet();
-    const focus = GS.sel >= 0 ? GS.sel : (GS.hover >= 0 ? GS.hover : -1);
+    const group = GS.group >= 0 && GS.group < GS.nodes.length ? graphGroupSet(GS.group) : null;
+    const match = group ? null : graphMatchSet();
+    const focus = group ? -1 : (GS.sel >= 0 ? GS.sel : (GS.hover >= 0 ? GS.hover : -1));
     const near = new Set();
     if (focus >= 0) {
       near.add(focus);
@@ -1031,6 +1042,7 @@
     }
     ctx.lineCap = "round";
     for (const e of GS.edges) {
+      if (group && !(group.has(e.a) && group.has(e.b))) continue;   // 只看这一组：组外连线不画
       const a = GS.nodes[e.a], b = GS.nodes[e.b];
       if (!a || !b) continue;
       const pa = graphProject(a), pb = graphProject(b);
@@ -1050,6 +1062,7 @@
       }
     }
     for (let i = 0; i < GS.nodes.length; i++) {
+      if (group && !group.has(i)) continue;                          // 只看这一组：组外节点不画
       const n = GS.nodes[i], p = graphProject(n);
       if (p[0] < -20 || p[0] > w + 20 || p[1] < -20 || p[1] > h + 20) continue;
       const pulse = n.pulse || 0;
@@ -1128,9 +1141,33 @@
     else if (n.t === "f") { setView("official"); openOfficialItem(n.b); }
     else if (n.t === "h") { graphBuildL1(n.law); renderGraphView(); renderGraphTree(); }
   }
+  function graphSubText() {
+    if (GS.group >= 0 && GS.nodes[GS.group]) {
+      const n = GS.nodes[GS.group];
+      return "只看「" + String(n.n || n.no || "") + "」· " + graphGroupSet(GS.group).size +
+        " 个节点；点画布空白处 / 按 Esc / 点左栏「全局 · 法律级」返回";
+    }
+    const s = GRAPH ? GRAPH.stats : null;
+    return GS.mode === "l0"
+      ? "法律 " + (s ? s.laws : 0) + " 部 + 门类 " + (s ? s.cats : 0) + " 个 + 官方条目 " +
+        (s ? s.officialRefs : 0) + " 个 · 跨法引用 " + (s ? s.citeEdges : 0) + " 条；单击节点看详情，双击打开全文"
+      : "《" + (BY_ID[GS.lawId] ? BY_ID[GS.lawId].title : "") + "》· 双击条文节点跳转到该条并高亮";
+  }
+  function graphClearGroup() {
+    if (GS.group < 0) return;
+    GS.group = -1; GS.sel = -1; GS.hover = -1;
+    graphHideTip();
+    GS.needFit = true;                     // 下一帧自动复位到全局视图
+    const sub = $("res-sub"); if (sub) sub.textContent = graphSubText();
+    graphDrawRequest();
+  }
   function graphApplyAction(act, i) {
     if (act === "l0") { graphBuildL0(); renderGraphView(); renderGraphTree(); }
-    else if (act === "fit") { GS.needFit = true; graphDrawRequest(); }
+    else if (act === "fit") {
+      if (GS.group >= 0) { GS.needFit = false; graphFit([...graphGroupSet(GS.group)].map(k => GS.nodes[k]), true); }
+      else GS.needFit = true;
+      graphDrawRequest();
+    }
     else if (act === "back") { setView("official"); }
     else if (act === "flow") {
       GS.flow = !GS.flow;
@@ -1145,7 +1182,17 @@
     else if (act === "read") { const n = GS.nodes[i]; if (n) graphOpenNode(i); }
     else if (act === "expand") { const n = GS.nodes[i]; if (n && n.id) { graphBuildL1(n.id); renderGraphView(); renderGraphTree(); toast("已展开《" + BY_ID[n.id].title + "》条文图"); } }
     else if (act === "official") { const n = GS.nodes[i]; if (n && n.b) { setView("official"); openOfficialItem(n.b); } }
-    else if (act === "focus") { GS.sel = i; graphDrawRequest(); }
+    else if (act === "focus") {
+      const n = GS.nodes[i];
+      if (!n) return;
+      const set = graphGroupSet(i);
+      GS.group = i; GS.sel = i; GS.hover = -1;
+      graphHideTip();                      // 点「只看这一组」后关闭详情小窗口
+      GS.needFit = false;
+      graphFit([...set].map(k => GS.nodes[k]), true);
+      const sub = $("res-sub"); if (sub) sub.textContent = graphSubText();
+      graphDrawRequest();
+    }
   }
   function renderGraphFilters() {
     $("filters").innerHTML =
@@ -1198,11 +1245,7 @@
     }
     $("res-h2").textContent = GS.mode === "l0" ? "关系图谱 · 法律级" : "关系图谱 · 条文级";
     $("res-count").textContent = state.q ? "「" + state.q + "」" : "";
-    const s = GRAPH.stats;
-    $("res-sub").textContent = GS.mode === "l0"
-      ? "法律 " + s.laws + " 部 + 门类 " + s.cats + " 个 + 官方条目 " + s.officialRefs +
-        " 个 · 跨法引用 " + s.citeEdges + " 条；单击节点看详情，双击打开全文"
-      : "《" + (BY_ID[GS.lawId] ? BY_ID[GS.lawId].title : "") + "》· 双击条文节点跳转到该条并高亮";
+    $("res-sub").textContent = graphSubText();
     renderGraphFilters();
     graphHideTip();
     graphDrawRequest();
@@ -1242,6 +1285,7 @@
       const [sx, sy] = pt(e), i = graphPick(sx, sy);
       if (i >= 0) { GS.dragNode = i; GS.sel = i; graphShowTip(i, sx, sy); }
       else { GS.panning = true; GS.sel = -1; graphHideTip(); }
+      GS.moved = false;
       GS.lastX = sx; GS.lastY = sy;
       graphDrawRequest();
     });
@@ -1249,7 +1293,10 @@
       if (e.button !== 0) return;
       const [sx, sy] = pt(e), i = graphPick(sx, sy);
       if (i >= 0) { GS.sel = i; graphShowTip(i, sx, sy); }
-      else { GS.sel = -1; graphHideTip(); }
+      else {
+        if (GS.group >= 0 && !GS.moved) graphClearGroup();
+        else { GS.sel = -1; graphHideTip(); }
+      }
       graphDrawRequest();
     });
     cv.addEventListener("dblclick", e => {
@@ -1269,11 +1316,13 @@
         const dx = (sx - GS.lastX) / GS.scale, dy = (sy - GS.lastY) / GS.scale;
         // 锚点与显示位置同步移动：跟手，且弹簧不会把节点拽回原处
         n.ox += dx; n.oy += dy; n.x += dx; n.y += dy; n.vx = 0; n.vy = 0;
+        GS.moved = true;
         GS.lastX = sx; GS.lastY = sy; graphDrawRequest(); return;
       }
       if (GS.panning) {
         GS.tCx -= (sx - GS.lastX) / GS.scale; GS.tCy -= (sy - GS.lastY) / GS.scale;
         if (!GS.motion) { GS.cx = GS.tCx; GS.cy = GS.tCy; }
+        GS.moved = true;
         GS.lastX = sx; GS.lastY = sy; graphDrawRequest(); return;
       }
       const i = graphPick(sx, sy);
@@ -2266,7 +2315,7 @@
   /* ---------------- 事件绑定 ---------------- */
   function setView(v, keepQuery, auto) {
     // 离开图谱视图时销毁画布，下次进入重新挂载
-    if (state.view === "graph" && v !== "graph") { graphStop(); GS.mounted = false; GS.sel = -1; graphHideTip(); }
+    if (state.view === "graph" && v !== "graph") { graphStop(); GS.mounted = false; GS.sel = -1; GS.group = -1; graphHideTip(); }
     // 切换主视图时重置检索与筛选，避免上一视图的条件把结果清空
     state.view = v; state.cat = ""; state.status = ""; state.favOnly = false;
     state.hitLimit = 80; state.autoCiteView = !!auto; state.onlyText = false;
@@ -2487,7 +2536,11 @@
         e.preventDefault();
         if (state.currentId) download(BY_ID[state.currentId].title.replace(/[\\/:*?"<>|]/g, "_") + ".md", lawMarkdown(state.currentId));
       }
-      else if (e.key === "Escape") { if (!$("modal-mask").hidden) closeModal(); else if ($("q").value) clearSearch(); }
+      else if (e.key === "Escape") {
+        if (!$("modal-mask").hidden) closeModal();
+        else if (state.view === "graph" && GS.group >= 0) graphClearGroup();
+        else if ($("q").value) clearSearch();
+      }
       else if (e.altKey && k === "n") { e.preventDefault(); openSupplement(); }
       else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); goBack(); }
       else if (e.key === "F3") { e.preventDefault(); $("q").focus(); $("q").select(); }
