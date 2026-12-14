@@ -12,7 +12,7 @@ Windows 下可打包成**单文件 exe**，双击即用，不需要安装 Node�
 
 ### 方式一：安装版（推荐给使用者）
 
-从本仓库 [Releases](https://github.com/sam591510/china-law-kb/releases) 下载 `中国法律知识库-Setup-1.0.0.exe`（约 24.4 MiB，LZMA 压缩），双击安装。
+从本仓库 [Releases](https://github.com/sam591510/china-law-kb/releases) 下载 `ChinaLawKB-Setup-1.0.0.exe`（约 24.4 MiB，LZMA 压缩），双击安装。
 
 - 安装到 `%LOCALAPPDATA%\Programs\中国法律知识库\`，**安装后目录只有两个文件**：主程序 `中国法律知识库.exe` 与 `卸载中国法律知识库.exe`；全部静态资源已内嵌在主程序 SEA blob 中，不附带 `app/`、VBS、JSON 等任何附加文件。
 - 用户级安装（`RequestExecutionLevel user`），不请求管理员权限；自动创建桌面与开始菜单快捷方式，并在 `HKCU\...\Uninstall\ChinaLawKB` 写入卸载项，可从「设置 → 应用」卸载。

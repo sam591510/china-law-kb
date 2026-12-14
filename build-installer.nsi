@@ -9,7 +9,7 @@
 ; 用法（在项目根目录执行，需 NSIS 3.x 的 makensis.exe）：
 ;   makensis.exe build-installer.nsi
 ;   makensis.exe /DAPP_SRC=<主exe路径> build-installer.nsi   ; 指定其它位置的主程序
-; 产物：中国法律知识库-Setup-1.0.0.exe（*.exe 已被 .gitignore 排除）
+; 产物：ChinaLawKB-Setup-1.0.0.exe（与 Release 既有 ChinaLawKB.exe 保持同名风格；ASCII 名可避免上传 API 对中文 name 参数的编码问题）
 ; ============================================================
 
 Unicode true
@@ -26,7 +26,7 @@ Unicode true
 !endif
 
 Name              "${APPNAME} ${APPVERSION}"
-OutFile           "中国法律知识库-Setup-${APPVERSION}.exe"
+OutFile           "ChinaLawKB-Setup-${APPVERSION}.exe"
 InstallDir        "$LOCALAPPDATA\Programs\${APPNAME}"
 InstallDirRegKey  HKCU "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel user
