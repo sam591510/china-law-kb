@@ -812,8 +812,21 @@
       if (!map.has(e.a) || !map.has(e.b)) continue;
       edges.push({ a: map.get(e.a), b: map.get(e.b), k: e.k, w: e.w || 1 });
     }
-    graphInitNodes(nodes);
-    GS.nodes = nodes; GS.edges = edges; GS.mode = "l0"; GS.lawId = null;
+    /* 空聚合节点不显示：某门类/机关的下属法律若都因「隐藏孤立点」等开关被过滤掉，
+       就不再画这个没有任何下属文件的聚合大圆点；重新打开开关后会自动恢复。 */
+    const linked = new Set();
+    for (const e of edges) { linked.add(e.a); linked.add(e.b); }
+    const drop = new Set();
+    nodes.forEach((n, i) => { if ((n.t === "c" || n.t === "o") && !linked.has(i)) drop.add(i); });
+    let finalNodes = nodes, finalEdges = edges;
+    if (drop.size) {
+      const remap = new Map();
+      finalNodes = [];
+      nodes.forEach((n, i) => { if (!drop.has(i)) { remap.set(i, finalNodes.length); finalNodes.push(n); } });
+      finalEdges = edges.map(e => ({ a: remap.get(e.a), b: remap.get(e.b), k: e.k, w: e.w || 1 }));
+    }
+    graphInitNodes(finalNodes);
+    GS.nodes = finalNodes; GS.edges = finalEdges; GS.mode = "l0"; GS.lawId = null;
     GS.sel = -1; GS.hover = -1; GS.needFit = true;
   }
   function graphBuildL1(lawId) {
