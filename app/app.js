@@ -67,6 +67,8 @@
     sel: -1, hover: -1,
     // 只看某一组：当前聚焦的聚合节点索引（-1 表示未聚焦）
     group: -1, moved: false,
+    // 阅读器「定位图谱」：locate 为待处理的 GRAPH.nodes 索引，located 为已定位的 GS.nodes 索引
+    locate: -1, located: -1,
     showCats: true, showOrgs: false, showIsolated: true,
     // 流动动画：尊重系统「减少动态效果」，左栏可开关
     flow: true, reduce: (() => {
@@ -491,6 +493,7 @@
     $("od-local").hidden = !local;
     $("od-local").dataset.local = local || "";
     $("od-scroll").scrollTop = 0;
+    updateGraphLocateButtons();
   }
   function openOfficialItem(b) {
     const it = OFF_BY_ID.get(b);
@@ -829,7 +832,7 @@
     }
     graphInitNodes(finalNodes);
     GS.nodes = finalNodes; GS.edges = finalEdges; GS.mode = "l0"; GS.lawId = null;
-    GS.sel = -1; GS.hover = -1; GS.group = -1; GS.needFit = true;
+    GS.sel = -1; GS.hover = -1; GS.group = -1; GS.located = -1; GS.needFit = true;
   }
   function graphBuildL1(lawId) {
     const law = BY_ID[lawId], p = parseDoc(lawId);
@@ -886,7 +889,7 @@
     });
     graphInitNodes(nodes);
     GS.nodes = nodes; GS.edges = edges; GS.mode = "l1"; GS.lawId = lawId;
-    GS.sel = -1; GS.hover = -1; GS.group = -1; GS.needFit = true;
+    GS.sel = -1; GS.hover = -1; GS.group = -1; GS.located = -1; GS.needFit = true;
   }
   function graphProject(n) {
     return [(n.x - GS.cx) * GS.scale + GS.w / 2, (n.y - GS.cy) * GS.scale + GS.h / 2];
@@ -1029,6 +1032,7 @@
     }
     GS.w = w; GS.h = h;
     if (GS.needFit) { graphFit(); GS.needFit = false; }
+    if (GS.locate >= 0) graphApplyLocate();   // 阅读器「定位图谱」：等画布尺寸与 fitScale 就绪后再定位
     const C = graphCss();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -1142,6 +1146,10 @@
     else if (n.t === "h") { graphBuildL1(n.law); renderGraphView(); renderGraphTree(); }
   }
   function graphSubText() {
+    if (GS.located >= 0 && GS.nodes[GS.located]) {
+      return "已定位《" + String(GS.nodes[GS.located].n || GS.nodes[GS.located].no || "") +
+        "》· 高亮该法规及其直接关联；点画布空白处 / 按 Esc / 点「适应窗口」返回全局";
+    }
     if (GS.group >= 0 && GS.nodes[GS.group]) {
       const n = GS.nodes[GS.group];
       return "只看「" + String(n.n || n.no || "") + "」· " + graphGroupSet(GS.group).size +
@@ -1161,9 +1169,53 @@
     const sub = $("res-sub"); if (sub) sub.textContent = graphSubText();
     graphDrawRequest();
   }
+  /* 阅读器「◈ 定位图谱」：跳到关系图谱、定位该法规节点并放大 */
+  function graphLocateCurrent() {
+    const gi = graphNodeForCurrent();
+    if (gi < 0) { toast("该法规暂未出现在关系图谱中"); return; }
+    if (state.view !== "graph") setView("graph");
+    graphBuildL0();                 // 先回到全局法律级，清掉既有聚焦 / 条文级下钻
+    GS.locate = gi;                 // 下一帧在画布尺寸与 fitScale 就绪后执行定位
+    renderGraphView();
+    renderGraphTree();
+    graphDrawRequest();
+  }
+  function graphApplyLocate() {
+    const gi = GS.locate; GS.locate = -1;
+    const i = GS.nodes.findIndex(n => n.gi === gi);
+    if (i < 0) { toast("图谱中未找到该法规节点"); return; }
+    const n = GS.nodes[i];
+    GS.sel = i; GS.hover = -1; GS.group = -1; GS.located = i; GS.needFit = false;
+    graphHideTip();
+    // 以「该法规 + 一度关联」为范围缓动居中并放大，其余节点由 focus 逻辑压暗
+    const near = new Set([i]);
+    for (const e of GS.edges) { if (e.a === i) near.add(e.b); if (e.b === i) near.add(e.a); }
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (const k of near) {
+      const a = GS.nodes[k]; if (!a) continue;
+      const x = a.ox != null ? a.ox : a.x, y = a.oy != null ? a.oy : a.y;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    const bw = Math.max(maxX - minX, 0.006), bh = Math.max(maxY - minY, 0.006);
+    const base = GS.fitScale > 0 ? GS.fitScale : (GS.tScale || 1);
+    GS.tCx = (minX + maxX) / 2; GS.tCy = (minY + maxY) / 2;
+    GS.tScale = clamp(Math.min((GS.w - 160) / bw, (GS.h - 160) / bh), base * 2, base * 14);
+    if (!GS.motion) { GS.cx = GS.tCx; GS.cy = GS.tCy; GS.scale = GS.tScale; }
+    const sub = $("res-sub"); if (sub) sub.textContent = graphSubText();
+    toast("已定位《" + String(n.n || n.no || "") + "》并放大；点空白处 / Esc 返回全局");
+  }
+  function graphClearLocate() {
+    if (GS.located < 0 && GS.locate < 0) return;
+    GS.located = -1; GS.locate = -1; GS.sel = -1; GS.hover = -1;
+    GS.needFit = true;                     // 下一帧复位到全局视图
+    const sub = $("res-sub"); if (sub) sub.textContent = graphSubText();
+    graphDrawRequest();
+  }
   function graphApplyAction(act, i) {
     if (act === "l0") { graphBuildL0(); renderGraphView(); renderGraphTree(); }
     else if (act === "fit") {
+      if (GS.located >= 0) { graphClearLocate(); return; }
       if (GS.group >= 0) { GS.needFit = false; graphFit([...graphGroupSet(GS.group)].map(k => GS.nodes[k]), true); }
       else GS.needFit = true;
       graphDrawRequest();
@@ -1294,7 +1346,8 @@
       const [sx, sy] = pt(e), i = graphPick(sx, sy);
       if (i >= 0) { GS.sel = i; graphShowTip(i, sx, sy); }
       else {
-        if (GS.group >= 0 && !GS.moved) graphClearGroup();
+        if (GS.located >= 0 && !GS.moved) graphClearLocate();
+        else if (GS.group >= 0 && !GS.moved) graphClearGroup();
         else { GS.sel = -1; graphHideTip(); }
       }
       graphDrawRequest();
@@ -1633,6 +1686,33 @@
     const n = state.currentId && DB.notes[state.currentId] && DB.notes[state.currentId]["__law__"];
     $("rd-note").classList.toggle("on", !!n);
     $("rd-online").classList.toggle("on", !!(state.currentId && supOf(state.currentId).length));
+    updateGraphLocateButtons();
+  }
+  /* 当前阅读的法规在关系图谱中的节点（GRAPH.nodes 索引，-1 = 不在图谱里）。
+     本地全文对应 l 节点的 id；官方目录条目 / 自动同步动态记录对应 f 节点的 b。 */
+  function graphNodeForCurrent() {
+    if (!GRAPH) return -1;
+    const id = state.currentId;
+    if (id) {
+      const i = GRAPH.nodes.findIndex(n => n.t === "l" && n.id === id);
+      if (i >= 0) return i;
+    }
+    const b = state.offItem;
+    if (b) {
+      const i = GRAPH.nodes.findIndex(n => n.t === "f" && n.b === b);
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+  function updateGraphLocateButtons() {
+    const gi = graphNodeForCurrent();
+    for (const key of ["rd-graph", "od-graph"]) {
+      const b = $(key);
+      if (!b) continue;
+      b.hidden = gi < 0;
+      b.title = gi < 0 ? "该法规暂未出现在关系图谱中"
+        : "在关系图谱中定位《" + (GRAPH.nodes[gi].n || "") + "》并放大";
+    }
   }
   function openLaw(id, anchor, no, offB) {
     if (!BY_ID[id]) return;
@@ -2315,7 +2395,7 @@
   /* ---------------- 事件绑定 ---------------- */
   function setView(v, keepQuery, auto) {
     // 离开图谱视图时销毁画布，下次进入重新挂载
-    if (state.view === "graph" && v !== "graph") { graphStop(); GS.mounted = false; GS.sel = -1; GS.group = -1; graphHideTip(); }
+    if (state.view === "graph" && v !== "graph") { graphStop(); GS.mounted = false; GS.sel = -1; GS.group = -1; GS.located = -1; GS.locate = -1; graphHideTip(); }
     // 切换主视图时重置检索与筛选，避免上一视图的条件把结果清空
     state.view = v; state.cat = ""; state.status = ""; state.favOnly = false;
     state.hitLimit = 80; state.autoCiteView = !!auto; state.onlyText = false;
@@ -2461,6 +2541,8 @@
 
     // 阅读器
     $("rd-back").addEventListener("click", () => { toast("目录在左栏，结果在中栏"); $("tree-q").focus(); });
+    $("rd-graph").addEventListener("click", graphLocateCurrent);
+    $("od-graph").addEventListener("click", graphLocateCurrent);
     $("rd-fav").addEventListener("click", toggleFavLaw);
     $("rd-note").addEventListener("click", () => openNote(null));
     $("rd-online").addEventListener("click", () => openSupplement());
@@ -2538,6 +2620,7 @@
       }
       else if (e.key === "Escape") {
         if (!$("modal-mask").hidden) closeModal();
+        else if (state.view === "graph" && GS.located >= 0) graphClearLocate();
         else if (state.view === "graph" && GS.group >= 0) graphClearGroup();
         else if ($("q").value) clearSearch();
       }
@@ -2702,6 +2785,7 @@
       " · 来源：国家法律法规数据库 (flk.npc.gov.cn)";
 
     renderNavCounts(); renderHistory(); renderTree(); renderFilters(); renderResults();
+    updateGraphLocateButtons();
     updateNetBadge();
     bindEvents();
     $("boot").hidden = true;
