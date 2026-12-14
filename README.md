@@ -10,17 +10,26 @@ Windows 下可打包成**单文件 exe**，双击即用，不需要安装 Node�
 
 ## 快速开始
 
-### 方式一：单文件 exe（推荐给使用者）
+### 方式一：安装版（推荐给使用者）
 
-从本仓库 [Releases](https://github.com/sam591510/china-law-kb/releases) 下载 `ChinaLawKB.exe`（约 87 MB），双击运行。
+从本仓库 [Releases](https://github.com/sam591510/china-law-kb/releases) 下载 `中国法律知识库-Setup-1.0.0.exe`（约 24.4 MiB，LZMA 压缩），双击安装。
+
+- 安装到 `%LOCALAPPDATA%\Programs\中国法律知识库\`，**安装后目录只有两个文件**：主程序 `中国法律知识库.exe` 与 `卸载中国法律知识库.exe`；全部静态资源已内嵌在主程序 SEA blob 中，不附带 `app/`、VBS、JSON 等任何附加文件。
+- 用户级安装（`RequestExecutionLevel user`），不请求管理员权限；自动创建桌面与开始菜单快捷方式，并在 `HKCU\...\Uninstall\ChinaLawKB` 写入卸载项，可从「设置 → 应用」卸载。
+- 卸载时可选是否一并删除 `%LOCALAPPDATA%\ChinaLawKB\` 运行数据（同步状态与浏览器配置中的收藏、笔记），默认保留。
+- 安装包由 `build-installer.nsi` 用 NSIS 3.x 编译，安装器与卸载器均内嵌 7 帧天平图标；经校验，安装后主程序与源 exe 的 SHA256 完全一致。
+
+> 仓库本身**不包含 exe / 安装包**（见 `.gitignore`），可执行文件只通过 Release 附件分发。
+
+### 方式一（备选）：便携单文件 exe
+
+也可直接下载 `中国法律知识库.exe`（约 87 MiB），放到任意目录双击运行，不写注册表、无卸载器。
 
 - 内嵌 Node 运行时、`app/` 全部静态资源、本机 HTTP 服务与自动同步轮询，无需任何外部依赖。
 - 首次启动自动探测／复用 `127.0.0.1:18730`，拉起 Edge 独立应用窗口；找不到 Edge 时退回系统默认浏览器（普通标签页）。
 - **启动模式自动选择**：先在系统 Edge `User Data` 与 `%LOCALAPPDATA%\ChinaLawKB\EdgeProfile` 中查找已安装 PWA 资源，命中则以 `--app-id=` 启动（使用 manifest 声明的全尺寸图标）；否则以 `--app=` + 便携专属 profile 启动，走**原生无边框**，由网页自绘最小化／最大化／关闭按钮。若系统策略不允许去边框，会自动降级为普通系统标题栏（不会出现关不掉窗口的情况）。
 - **有边框版**：把 exe 另存为**文件名含「有边框」或 `Framed`**，在便携 `--app=` 路径下使用标准系统标题栏与边框，不去 `WS_CAPTION`、不显示自绘窗口按钮；内嵌资源、18730 服务、自动同步等其余行为完全一致。适合组策略限制 PowerShell／Win32 调用、或偏好原生窗口的环境。若本机已安装 PWA，仍会优先走 `--app-id=` 的 WCO 窗口（见下方「窗口模式」）。
 - 关闭窗口后服务仍在后台每 3 分钟轮询官方更新，下次打开即可看到自动入库的记录；便携版状态与 profile 一律写入 `%LOCALAPPDATA%\ChinaLawKB\`，不写 exe 所在目录。
-
-> 仓库本身**不包含 exe**（见 `.gitignore`），可执行文件只通过 Release 附件分发。
 
 ### 方式二：源码运行
 
@@ -67,6 +76,7 @@ node sync-service.js
 | 启动模式与图标清晰度 | 优先以 `--app-id=` 使用 PWA manifest 的全尺寸图标；补齐 16～512 共 9 档 PNG 图标，`icon.ico` 改为按尺寸矢量重绘 |
 | 构建稳定性 | `build-exe.js` 优先复用本机 npx 缓存中的 postject，规避 npm registry 502；可用 `NPM_REGISTRY` 切镜像 |
 | 缓存版本 | Service Worker 壳缓存升至 `v16`，覆盖全部新增图标 |
+| NSIS 安装版 | 新增 `build-installer.nsi`，产出单个 setup 安装包；安装后目录只有主程序与卸载器，压缩率 27.9% |
 
 - **统一法规目录**：按效力层级／门类的多级分类树（34 个分类节点）。本地全文已并入官方目录，带 ★ 的条目点开即可阅读全文，正文顶部附官方权威元信息；尚未收录全文的条目明确标注「本库暂无该法规全文」，只展示元信息与同步记录，不显示空壳正文。
 - **检索**：法规标题＋条文全文检索，多关键词为「同时包含」；结果分「标题匹配」「条文命中」两组，点击条文直接跳转到阅读器并高亮，保留前后条文。
@@ -121,6 +131,7 @@ node sync-service.js
 | `build-official.js` | 抓取官方清单与分类树 → `app/official.js` + `official-catalog.json` |
 | `build-graph.js` | 从全文抽取引用关系 → `app/graph.js` + `graph-report.json` |
 | `build-exe.js` | 生成 SEA blob、注入 `node.exe`、改 PE 子系统、写图标 → `中国法律知识库.exe` |
+| `build-installer.nsi` | NSIS 安装脚本：把单个主 exe 打成 setup 安装包，生成卸载器与快捷方式 |
 | `set-exe-icon.py` | 用 Python `ctypes` 调 `UpdateResourceW` 写入天平图标 |
 | `make-icons.py` | 按尺寸矢量重绘 → `app/icon.ico` 的 16/24/32/48/64/128/256 共 7 帧 PNG；`python make-icons.py app --png` 可另导出各帧便于目检 |
 | `*.vbs` | 启动、安装桌面快捷方式、安装无边框窗口、开关机自启等本机脚本 |
@@ -134,6 +145,7 @@ node sync-service.js
 node build-official.js   # 需 curl 与网络，刷新官方目录快照
 node build-graph.js      # 离线运行，依赖 app/data.js 与 official-catalog.json
 node build-exe.js        # 生成单文件 exe，需 Node 20+、postject（优先本机 npx 缓存）、可选 Python
+makensis.exe build-installer.nsi   # 生成 NSIS 安装包，需 NSIS 3.x（脚本需 UTF-8 BOM）
 ```
 
 - `build-graph.js` 会把未解析书名号与低置信度匹配写入 `graph-report.json`，供人工复核，不会把猜测关系混进图谱。
@@ -142,7 +154,8 @@ node build-exe.js        # 生成单文件 exe，需 Node 20+、postject（优�
 - **图标清晰度**：旧版 `icon.ico` 的小尺寸帧由 512px 母版直接缩小，约 8px 宽的白色线条缩到 48px 只剩 0.75px，被平均成灰粉色渐变，而桌面／任务栏恰好用 16/32/48 帧，因此观感发糊。`make-icons.py` 改为按尺寸重绘同一图形：线宽 `max(1.25, 0.016×尺寸)` 像素、4x 超采样抗锯齿、窄化过渡带，并对 ≤24px 帧省略内边框与盘中央吊线。改动配色或几何后运行 `python make-icons.py` 重新生成，再对已有 exe 执行 `set-exe-icon.py` 即可（无需重建 SEA blob）。
 - **图标资源同步清单**：新增或替换 `app/icon-*.png` 后，需同步 `app/index.html` 的 favicon 链接、`app/manifest.webmanifest` 的 `icons`、`app/sw.js` 的 `SHELL` 列表与 `CACHE` 版本号、`sea-entry.js` 的 `ASSETS` 映射，最后重跑 `node build-exe.js`；四者任一遗漏都会造成资源 404、离线缓存缺图，或浏览器回退到拉伸的小尺寸图标。
 - **postject 注入**：第 4 步优先复用 `%LOCALAPPDATA%\npm-cache\_npx` 下已下载的 `postject/dist/cli.js`，避免 npm registry 临时 502 使构建中断；缓存缺失时回退 `npx --yes postject`，可用 `NPM_REGISTRY` 环境变量切换镜像。
-- **构建产物** `sea-config.json`、`sea-prep.blob`、`*.exe` 均不入仓库。
+- **NSIS 安装包**：`build-installer.nsi` 以 `/SOLID lzma` 压缩，把 87 MiB 主 exe 压进约 24.4 MiB 的 setup（压缩率 27.9%）；可用 `/DAPP_SRC=<路径>` 指定其它位置的主程序。安装包里只有一条 `File` 指令，不附带任何附加文件；`MUI_ICON` 在编译期写入天平图标，**不要**用 `set-exe-icon.py` 改写 setup exe（NSIS 的压缩数据是 PE 尾部 overlay，UpdateResourceW 会将其丢弃）。静默安装支持 `/S`，卸载器同样支持 `/S`；带界面安装时可在目录页选择位置，已安装路径由 `InstallDirRegKey` 记忆。
+- **构建产物** `sea-config.json`、`sea-prep.blob`、`*.exe`（含 setup 安装包）均不入仓库。
 
 ---
 
@@ -168,6 +181,7 @@ node build-exe.js        # 生成单文件 exe，需 Node 20+、postject（优�
 - **官方正文限制**：国家法律法规数据库的详情接口 `content` 为 `null`，正文在受保护附件中，因此本脚本只抓元信息。官方目录里未收录全文的条目不会伪造正文。
 - **自动入库的性质**：检测到新法／修订时入库的是官方元信息记录页，条文正文仍以官方原文为准。
 - **图谱是抽取结果**：法条里没有双链，关系靠 `《X法》第N条` 文本抽取，短名只做精确匹配；未解析项见 `graph-report.json`。
+- **安装版本机改动**：安装版只写 `%LOCALAPPDATA%\Programs\中国法律知识库\` 下两个文件、桌面/开始菜单快捷方式与 `HKCU` 卸载项，不写系统目录、不请求管理员权限；卸载时运行数据默认保留，需显式确认才会删除。
 - **无边框兼容性**：便携版去边框依赖 PowerShell 反射调用 Win32，个别组策略受限环境会自动降级为系统标题栏；若需确定性结果，直接使用文件名含「有边框 / Framed」的 exe 或 `--framed`，功能不受影响。
 - **图标资源**：`icon.ico` 的 7 帧用于桌面／任务栏／资源管理器，`app/icon-*.png` 的 9 档用于 favicon 与 PWA manifest，两套资源由同一套归一化几何生成，互不替代。
 - **许可**：本项目未指定开源许可证。法律法规文本版权归原发布机关所有；源码仅供个人学习、研究与非商业使用，转载与二次分发请先自行确认合规要求。
