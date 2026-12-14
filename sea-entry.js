@@ -57,7 +57,11 @@ const ASSETS = {
   "/data.js": "app/data.js", "/official.js": "app/official.js",
   "/graph.js": "app/graph.js",
   "/sw.js": "app/sw.js", "/manifest.webmanifest": "app/manifest.webmanifest",
-  "/icon.ico": "app/icon.ico", "/icon-192.png": "app/icon-192.png",
+  "/icon.ico": "app/icon.ico",
+  "/icon-16.png": "app/icon-16.png", "/icon-32.png": "app/icon-32.png",
+  "/icon-48.png": "app/icon-48.png", "/icon-64.png": "app/icon-64.png",
+  "/icon-96.png": "app/icon-96.png", "/icon-128.png": "app/icon-128.png",
+  "/icon-192.png": "app/icon-192.png", "/icon-256.png": "app/icon-256.png",
   "/icon-512.png": "app/icon-512.png"
 };
 const WINCTL_ASSET = "app/winctl.ps1";
@@ -419,9 +423,23 @@ function findEdge() {
   for (const p of cands) { try { if (fs.existsSync(p)) return p; } catch (e) {} }
   return null;
 }
-function pwaInstalled() {
-  const base = path.join(process.env.LOCALAPPDATA || "", "Microsoft", "Edge", "User Data", "Default", "Web Applications");
-  try { return fs.readdirSync(base).some(n => n.indexOf(PWA_ID) >= 0); } catch (e) { return false; }
+/* 查找含已安装 PWA 资源的 Edge profile 目录。
+ * --app= 模式下 Edge 只用站点 favicon 作窗口/任务栏图标，而 Chromium 的 favicon
+ * 缓存最大只有 32px，48/64px 位置会把 16px 帧拉伸，图标必然发糊。
+ * --app-id= 模式则使用 manifest 声明的全尺寸图标，因此优先走 PWA 模式。 */
+function pwaProfileDir() {
+  const cands = [
+    path.join(process.env.LOCALAPPDATA || "", "Microsoft", "Edge", "User Data"),
+    path.join(dataDir(), "EdgeProfile")
+  ];
+  for (const d of cands) {
+    try {
+      const wa = path.join(d, "Default", "Web Applications");
+      if (fs.readdirSync(wa).some(n => n.indexOf(PWA_ID) >= 0)) return d;
+      if (fs.existsSync(path.join(wa, "Manifest Resources", PWA_ID))) return d;
+    } catch (e) {}
+  }
+  return null;
 }
 function portableProfile() {
   const d = path.join(dataDir(), "EdgeProfile");
@@ -437,9 +455,11 @@ function openBrowser(port, reuseExisting) {
     catch (e) {}
     return false;
   }
-  const usePwa = reuseExisting && pwaInstalled() && !NO_FRAMELESS;
+  const profile = pwaProfileDir();
+  const usePwa = !!profile;
   const args = usePwa
-    ? ["--app-id=" + PWA_ID, "--profile-directory=Default", "--no-first-run", "--no-default-browser-check"]
+    ? ["--app-id=" + PWA_ID, "--user-data-dir=" + profile, "--profile-directory=Default",
+       "--no-first-run", "--no-default-browser-check"]
     : ["--app=" + url + (NO_FRAMELESS ? "" : "?frameless=1"),
        "--user-data-dir=" + portableProfile(), "--window-size=1360,920",
        "--no-first-run", "--no-default-browser-check"];
