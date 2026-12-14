@@ -17,6 +17,9 @@
  *   --port=N        强制自起服务在端口 N（不复用已有服务）
  *   --no-browser    只起服务、不打开浏览器
  *   --no-frameless  禁用原生无边框（排查兼容问题时使用）
+ *   --framed        同 --no-frameless；exe 文件名含「有边框 / Framed」时也会自动生效
+ * 有边框版：文件名带「有边框」或 Framed 的 exe 双击即用标准系统标题栏与边框，
+ *   不去 WS_CAPTION、不显示自绘窗口按钮；其余行为（内嵌资源 / 18730 服务 / 自动同步）完全一致。
  * 直接 `node sea-entry.js` 也可运行（非 SEA 时从磁盘 app/ 读取资源，便于调试）。
  */
 "use strict";
@@ -38,7 +41,9 @@ const opt = (k, d) => {
   return p ? p.slice(k.length + 3) : d;
 };
 const NO_BROWSER = ARGV.includes("--no-browser");
-const NO_FRAMELESS = ARGV.includes("--no-frameless");
+// 有边框版：命令行显式指定，或 exe 文件名带「有边框 / Framed」标记（便于另存一份独立版本）
+const NO_FRAMELESS = ARGV.includes("--no-frameless") || ARGV.includes("--framed") ||
+  /有边框|framed/i.test(path.basename(process.execPath));
 const FORCE_PORT = Number(opt("port", 0)) || 0;
 const DEFAULT_PORT = 18730;
 const HOST = "127.0.0.1";
@@ -238,7 +243,7 @@ function syncInfo() {
     autoSync: true, pollMs: POLL_MS, baseline: state.baseline,
     lastCheck: state.lastCheck, lastOk: state.lastOk, lastError: state.lastError,
     checks: state.checks || 0, total: state.changes.length,
-    frameless: FRAMELESS_OK, upstream: UPSTREAM, time: new Date().toISOString()
+    frameless: FRAMELESS_OK, framed: NO_FRAMELESS, upstream: UPSTREAM, time: new Date().toISOString()
   };
 }
 
