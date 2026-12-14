@@ -50,7 +50,21 @@ console.log("[3/6] node.exe 基底已复制：" + (fs.statSync(EXE).size / 1024 
  * NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:0 末位翻成 :1，
  * Node 启动时据此识别「已注入 blob」；不传则找不到默认的 POSTJECT_SENTINEL 而失败。 */
 const FUSE = "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2";
-sh('npx --yes postject "' + EXE + '" NODE_SEA_BLOB "' + BLOB + '" --sentinel-fuse ' + FUSE, 300000);
+/* 优先用本机 npx 缓存里已下载的 postject（先前构建留下），
+   避免 npm registry 临时 502 让整个构建卡在第 4 步；
+   缓存缺失时回退 npx --yes，可用 NPM_REGISTRY 环境变量切镜像。 */
+function postjectCli() {
+  const base = path.join(process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || "", "AppData", "Local"),
+    "npm-cache", "_npx");
+  try {
+    for (const d of fs.readdirSync(base)) {
+      const cli = path.join(base, d, "node_modules", "postject", "dist", "cli.js");
+      if (fs.existsSync(cli)) return '"' + NODE_EXE + '" "' + cli + '"';
+    }
+  } catch (e) { /* 缓存目录不存在则回退 */ }
+  return "npx --yes" + (process.env.NPM_REGISTRY ? " --registry=" + process.env.NPM_REGISTRY : "") + " postject";
+}
+sh(postjectCli() + ' "' + EXE + '" NODE_SEA_BLOB "' + BLOB + '" --sentinel-fuse ' + FUSE, 300000);
 const afterInject = fs.statSync(EXE).size;
 console.log("[4/6] SEA blob 已注入，exe 大小：" + (afterInject / 1024 / 1024).toFixed(1) + " MB");
 
