@@ -8,10 +8,13 @@ sync-state.json
 # --- launcher with hard-coded local absolute path ---
 StartupLauncher.vbs
 
-# --- build outputs: single-file exe is published as a GitHub Release asset ---
+# --- build outputs: exe / .app / zip are published as GitHub Release assets ---
 *.exe
 sea-config.json
 sea-prep.blob
+dist/
+.mac-node/
+app/*.icns
 
 # --- temporary verification / debugging scripts ---
 _*.js
