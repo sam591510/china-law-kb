@@ -9,14 +9,15 @@
 ; 用法（在项目根目录执行，需 NSIS 3.x 的 makensis.exe）：
 ;   makensis.exe build-installer.nsi
 ;   makensis.exe /DAPP_SRC=<主exe路径> build-installer.nsi   ; 指定其它位置的主程序
-; 产物：ChinaLawKB-Setup-1.0.0.exe（与 Release 既有 ChinaLawKB.exe 保持同名风格；ASCII 名可避免上传 API 对中文 name 参数的编码问题）
+; 产物：ChinaLawKB-Setup-1.1.0.exe（与 Release 既有 ChinaLawKB.exe 保持同名风格；ASCII 名可避免上传 API 对中文 name 参数的编码问题）
+; v1.1.0：安装完成页新增「在桌面创建快捷方式」复选框，取消勾选则不创建桌面快捷方式。
 ; ============================================================
 
 Unicode true
 
 !define APPNAME     "中国法律知识库"
 !define APPNAME_EN  "ChinaLawKB"
-!define APPVERSION  "1.0.0"
+!define APPVERSION  "1.1.0"
 !define PUBLISHER   "sam591510"
 !define EXENAME     "中国法律知识库.exe"
 !define UNINSTNAME  "卸载中国法律知识库.exe"
@@ -46,11 +47,22 @@ BrandingText      "${APPNAME} ${APPVERSION}"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXENAME}"
 !define MUI_FINISHPAGE_RUN_TEXT "立即运行 ${APPNAME}"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
+; 完成页第二个复选框：借用 MUI 的 SHOWREADME 复选框 + SHOWREADME_FUNCTION 改造成自定义动作。
+; 定义 SHOWREADME（值可为空，FUNCTION 存在时不会 ExecShell），默认勾选（不定义 NOTCHECKED），
+; 勾选时点「完成」调用 CreateDesktopShortcut；取消勾选则不创建桌面快捷方式。
+!define MUI_FINISHPAGE_SHOWREADME ""
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "在桌面创建快捷方式"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateDesktopShortcut
 !define MUI_FINISHPAGE_NOREBOOTSUPPORT
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
+
+; 完成页「在桌面创建快捷方式」勾选时调用（Leave 回调，点「完成」后执行）
+Function CreateDesktopShortcut
+  CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0
+FunctionEnd
 
 Section "安装"
   SetOutPath "$INSTDIR"
@@ -59,10 +71,17 @@ Section "安装"
   File "/oname=${EXENAME}" "${APP_SRC}"
   WriteUninstaller "$INSTDIR\${UNINSTNAME}"
 
-  ; 快捷方式（图标取主程序内嵌的 7 帧 ICO）
+  ; 开始菜单快捷方式始终创建（图标取主程序内嵌的 7 帧 ICO）
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortCut  "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0
-  CreateShortCut  "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0
+
+  ; 桌面快捷方式改为完成页可选项：先清除升级安装时残留的旧快捷方式。
+  ; 图形安装时由完成页复选框决定（见 CreateDesktopShortcut）；
+  ; 静默安装不显示完成页，按「默认勾选」处理，直接创建，保持旧版行为。
+  Delete "$DESKTOP\${APPNAME}.lnk"
+  IfSilent 0 skipDesktop
+  CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0
+skipDesktop:
 
   ; HKCU 卸载项：用户级安装，不需要管理员权限
   WriteRegStr   HKCU "${UNINSTKEY}" "DisplayName"          "${APPNAME} ${APPVERSION}"

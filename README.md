@@ -12,10 +12,11 @@ Windows 下可打包成**单文件 exe**，macOS 下可打包成**单个 `.app`*
 
 ### 方式一：安装版（推荐给使用者）
 
-从本仓库 [Releases](https://github.com/sam591510/china-law-kb/releases) 下载 `ChinaLawKB-Setup-1.0.0.exe`（约 24.4 MiB，LZMA 压缩），双击安装。
+从本仓库 [Releases](https://github.com/sam591510/china-law-kb/releases) 的 **v1.1.0** 下载 `ChinaLawKB-Setup-1.1.0.exe`（约 24.4 MiB，LZMA 压缩），双击安装。
 
 - 安装到 `%LOCALAPPDATA%\Programs\中国法律知识库\`，**安装后目录只有两个文件**：主程序 `中国法律知识库.exe` 与 `卸载中国法律知识库.exe`；全部静态资源已内嵌在主程序 SEA blob 中，不附带 `app/`、VBS、JSON 等任何附加文件。
-- 用户级安装（`RequestExecutionLevel user`），不请求管理员权限；自动创建桌面与开始菜单快捷方式，并在 `HKCU\...\Uninstall\ChinaLawKB` 写入卸载项，可从「设置 → 应用」卸载。
+- 用户级安装（`RequestExecutionLevel user`），不请求管理员权限；开始菜单快捷方式始终创建，**桌面快捷方式由安装完成页的「在桌面创建快捷方式」复选框决定**（默认勾选，取消则不创建）；并在 `HKCU\...\Uninstall\ChinaLawKB` 写入卸载项，可从「设置 → 应用」卸载。
+- 完成页现有两个复选框：默认不勾选的「立即运行 中国法律知识库」与默认勾选的「在桌面创建快捷方式」。静默安装 `/S` 不显示完成页，按默认勾选处理，仍会创建桌面快捷方式。
 - 卸载时可选是否一并删除 `%LOCALAPPDATA%\ChinaLawKB\` 运行数据（同步状态与浏览器配置中的收藏、笔记），默认保留。
 - 安装包由 `build-installer.nsi` 用 NSIS 3.x 编译，安装器与卸载器均内嵌 7 帧天平图标；经校验，安装后主程序与源 exe 的 SHA256 完全一致。
 
@@ -100,6 +101,7 @@ node sync-service.js
 | 单文件资源包 | 新增 `assets.bin` 格式与解析逻辑，替代 macOS 上的 `node:sea assets`；`app/` 全部 19 个资源打包成一个文件 |
 | 图标 | `make-icns.py` 由现有 9 档 PNG 生成 10 条目 `app.icns`，无需 macOS / `iconutil` |
 | 诊断字段 | `/health` 新增 `platform`、`assetPack`；`/api/window` 在 macOS 明确返回 `unsupported on macOS` |
+| Windows 安装完成页 | `build-installer.nsi` 升到 1.1.0，新增「在桌面创建快捷方式」复选框（默认勾选，可取消）；桌面快捷方式不再无条件创建 |
 
 ### 近期更新（2026-12-14）
 
@@ -165,7 +167,7 @@ node sync-service.js
 | `build-official.js` | 抓取官方清单与分类树 → `app/official.js` + `official-catalog.json` |
 | `build-graph.js` | 从全文抽取引用关系 → `app/graph.js` + `graph-report.json` |
 | `build-exe.js` | 生成 SEA blob、注入 `node.exe`、改 PE 子系统、写图标 → `中国法律知识库.exe` |
-| `build-installer.nsi` | NSIS 安装脚本：把单个主 exe 打成 setup 安装包，生成卸载器与快捷方式 |
+| `build-installer.nsi` | NSIS 安装脚本：把单个主 exe 打成 setup 安装包，生成卸载器与快捷方式；完成页含「立即运行」与「在桌面创建快捷方式」两个复选框 |
 | `build-mac.js` | 生成 `dist/ChinaLawKB-macOS-<arch>-1.1.0.zip`：组装 `.app`、打包 `assets.bin`、按架构放入官方 Node、生成 plist/launcher 并压缩 |
 | `make-icns.py` | 从 `app/icon-*.png` 生成 macOS `app.icns`（10 个 PNG 条目，纯 Python，无需 `iconutil`） |
 | `set-exe-icon.py` | 用 Python `ctypes` 调 `UpdateResourceW` 写入天平图标 |
@@ -193,7 +195,7 @@ node build-mac.js --arch=x64       # 只打 Intel 包
 - **图标清晰度**：旧版 `icon.ico` 的小尺寸帧由 512px 母版直接缩小，约 8px 宽的白色线条缩到 48px 只剩 0.75px，被平均成灰粉色渐变，而桌面／任务栏恰好用 16/32/48 帧，因此观感发糊。`make-icons.py` 改为按尺寸重绘同一图形：线宽 `max(1.25, 0.016×尺寸)` 像素、4x 超采样抗锯齿、窄化过渡带，并对 ≤24px 帧省略内边框与盘中央吊线。改动配色或几何后运行 `python make-icons.py` 重新生成，再对已有 exe 执行 `set-exe-icon.py` 即可（无需重建 SEA blob）。
 - **图标资源同步清单**：新增或替换 `app/icon-*.png` 后，需同步 `app/index.html` 的 favicon 链接、`app/manifest.webmanifest` 的 `icons`、`app/sw.js` 的 `SHELL` 列表与 `CACHE` 版本号、`sea-entry.js` 的 `ASSETS` 映射，最后重跑 `node build-exe.js`；四者任一遗漏都会造成资源 404、离线缓存缺图，或浏览器回退到拉伸的小尺寸图标。
 - **postject 注入**：第 4 步优先复用 `%LOCALAPPDATA%\npm-cache\_npx` 下已下载的 `postject/dist/cli.js`，避免 npm registry 临时 502 使构建中断；缓存缺失时回退 `npx --yes postject`，可用 `NPM_REGISTRY` 环境变量切换镜像。
-- **NSIS 安装包**：`build-installer.nsi` 以 `/SOLID lzma` 压缩，把 87 MiB 主 exe 压进约 24.4 MiB 的 setup（压缩率 27.9%）；可用 `/DAPP_SRC=<路径>` 指定其它位置的主程序。安装包里只有一条 `File` 指令，不附带任何附加文件；`MUI_ICON` 在编译期写入天平图标，**不要**用 `set-exe-icon.py` 改写 setup exe（NSIS 的压缩数据是 PE 尾部 overlay，UpdateResourceW 会将其丢弃）。静默安装支持 `/S`，卸载器同样支持 `/S`；带界面安装时可在目录页选择位置，已安装路径由 `InstallDirRegKey` 记忆。
+- **NSIS 安装包**：`build-installer.nsi` 以 `/SOLID lzma` 压缩，把 87 MiB 主 exe 压进约 24.4 MiB 的 setup（压缩率 27.9%）；可用 `/DAPP_SRC=<路径>` 指定其它位置的主程序。安装包里只有一条 `File` 指令，不附带任何附加文件；`MUI_ICON` 在编译期写入天平图标，**不要**用 `set-exe-icon.py` 改写 setup exe（NSIS 的压缩数据是 PE 尾部 overlay，UpdateResourceW 会将其丢弃）。静默安装支持 `/S`，卸载器同样支持 `/S`；带界面安装时可在目录页选择位置，已安装路径由 `InstallDirRegKey` 记忆。完成页的桌面快捷方式复选框由 `MUI_FINISHPAGE_SHOWREADME` + `MUI_FINISHPAGE_SHOWREADME_FUNCTION` 改造而成（MUI2 没有原生 shortcut 复选框，借用其 Leave 回调调用 `CreateDesktopShortcut`）；升级安装会先删除旧桌面快捷方式，再按本次勾选结果决定是否重建。
 - **macOS 构建**：`build-mac.js` 默认从 `.mac-node/` 缓存读取官方 `node-v22.14.0-darwin-{arm64,x64}.tar.xz` 中的 `bin/node`，缺失时自动从 nodejs.org 下载并用 Python `tarfile` 解压；可用 `MAC_NODE_DIR` 指向已有 `node-arm64` / `node-x64` 的目录。脚本会校验 Mach-O 头（`0xfeedfacf` 与 `cputype`），避免误用 Windows 二进制。`assets.bin` 由 `app/` 全部文件按固定索引格式打包，与 `sea-entry.js` 的 `loadAssetPack()` 一一对应。zip 写入时显式设置 Unix 权限位：目录 `0755`、`launcher` 与 `node-*` 为 `0755`，其余 `0644`——**权限位丢失会导致解压后 `.app` 无法启动**。
 - **macOS 图标**：`make-icns.py` 用 `icp4/icp5/icp6/ic07/ic08/ic09` 对应 16～512，另用 `ic11`～`ic14` 提供 @2x 条目；条目数据直接内嵌 PNG，macOS 10.7+ 原生支持。
 - **构建产物** `sea-config.json`、`sea-prep.blob`、`*.exe`（含 setup 安装包）、`dist/` 与 `.mac-node/` 均不入仓库。
@@ -222,7 +224,7 @@ node build-mac.js --arch=x64       # 只打 Intel 包
 - **官方正文限制**：国家法律法规数据库的详情接口 `content` 为 `null`，正文在受保护附件中，因此本脚本只抓元信息。官方目录里未收录全文的条目不会伪造正文。
 - **自动入库的性质**：检测到新法／修订时入库的是官方元信息记录页，条文正文仍以官方原文为准。
 - **图谱是抽取结果**：法条里没有双链，关系靠 `《X法》第N条` 文本抽取，短名只做精确匹配；未解析项见 `graph-report.json`。
-- **安装版本机改动**：安装版只写 `%LOCALAPPDATA%\Programs\中国法律知识库\` 下两个文件、桌面/开始菜单快捷方式与 `HKCU` 卸载项，不写系统目录、不请求管理员权限；卸载时运行数据默认保留，需显式确认才会删除。
+- **安装版本机改动**：安装版只写 `%LOCALAPPDATA%\Programs\中国法律知识库\` 下两个文件、开始菜单快捷方式、`HKCU` 卸载项，以及（仅当完成页勾选时）桌面快捷方式；不写系统目录、不请求管理员权限；卸载时运行数据默认保留，需显式确认才会删除。取消勾选后桌面不会留下任何快捷方式。
 - **无边框兼容性**：便携版去边框依赖 PowerShell 反射调用 Win32，个别组策略受限环境会自动降级为系统标题栏；若需确定性结果，直接使用文件名含「有边框 / Framed」的 exe 或 `--framed`，功能不受影响。macOS 一律使用系统标题栏。
 - **macOS 边界**：`.app` 未做 Apple Developer ID 签名与公证，需用户手动去除 quarantine 属性；未内置浏览器运行时，依赖系统已安装的 Chrome / Edge / Chromium（找不到时退回默认浏览器），也不提供无边框窗口与安装器/卸载器。构建与静态校验在 Windows 上完成，**未在真实 Mac 上实机运行验证**。
 - **图标资源**：`icon.ico` 的 7 帧用于桌面／任务栏／资源管理器，`app/icon-*.png` 的 9 档用于 favicon 与 PWA manifest，两套资源由同一套归一化几何生成，互不替代。
