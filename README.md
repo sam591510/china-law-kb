@@ -2,7 +2,9 @@
 
 一个**离线优先**的中国法律法规检索工作台：内嵌 353 部法律全文、24,020 条条文（约 300 万字），并入国家法律法规数据库官方目录快照 31,651 条，支持全文检索、按条号直达、法条引用关系图谱，以及新法／修订／效力变更的自动入库。
 
-Windows 下可打包成**单文件 exe**，macOS 下可打包成**单个 `.app`**，双击即用，不需要安装 Node、不需要预先安装 PWA、不需要联网。两者共用同一份 `sea-entry.js` 服务端入口，按 `process.platform` 分支。
+Windows 下可打包成**单文件 exe**，macOS 下可打包成**单个 `.app`**，Android 下可打包成**单个 APK**，双击／点击即用，不需要安装 Node、不需要预先安装 PWA、不需要联网。前两者共用同一份 `sea-entry.js` 服务端入口，按 `process.platform` 分支；Android 版用 WebView + Java 虚拟同源服务，前端仍是同一套代码。
+
+界面字体为**内嵌的思源宋体**（Source Han Serif / Noto Serif SC 同源字形子集），无需在系统中安装任何字体。
 
 > 数据为静态快照，仅供检索与学习参考。正式引用请以[国家法律法规数据库](https://flk.npc.gov.cn/)公布的现行有效文本为准。
 
@@ -21,6 +23,8 @@ Windows 下可打包成**单文件 exe**，macOS 下可打包成**单个 `.app`*
 - 安装包由 `build-installer.nsi` 用 NSIS 3.x 编译，安装器与卸载器均内嵌 7 帧天平图标；经校验，安装后主程序与源 exe 的 SHA256 完全一致。
 
 > 仓库本身**不包含 exe / 安装包**（见 `.gitignore`），可执行文件只通过 Release 附件分发。
+>
+> **本地构建状态（2026-12-18）**：主程序与安装包已在本地重建为含思源宋体的版本（95.2 MiB / 32.3 MiB），本轮未发布到 GitHub；下述线上 v1.1.0 附件仍为旧构建，体积对照见「近期更新（2026-12-18）」。
 
 ### 方式一（备选）：便携单文件 exe
 
@@ -42,7 +46,9 @@ Windows 下可打包成**单文件 exe**，macOS 下可打包成**单个 `.app`*
 | `ChinaLawKB-macOS-arm64-1.1.0.zip` | Apple Silicon（M 系列） | 36.6 MiB |
 | `ChinaLawKB-macOS-x64-1.1.0.zip` | Intel Mac | 38.2 MiB |
 
-- **自包含**：`.app` 内含 `launcher`、官方 macOS Node 22 运行时（`node-arm64` / `node-x64`，由 `uname -m` 选择）、`assets.bin`（`app/` 全部 19 个资源打包成的单文件）、`sea-entry.js`、`app.icns` 与 `Info.plist`。不附带源码、VBS、JSON 等附加文件，也不需要预装 Node。
+> 上表为线上 v1.1.0 附件体积；本地重建的含思源宋体版本为 79.3 / 44.4 / 45.9 MiB，未发布。
+
+- **自包含**：`.app` 内含 `launcher`、官方 macOS Node 22 运行时（`node-arm64` / `node-x64`，由 `uname -m` 选择）、`assets.bin`（`app/` 全部 21 个资源打包成的单文件，含内嵌字体）、`sea-entry.js`、`app.icns` 与 `Info.plist`。不附带源码、VBS、JSON 等附加文件，也不需要预装 Node。
 - **浏览器**：优先以 `--app=` 拉起 Google Chrome / Microsoft Edge / Chromium 独立窗口，找不到时退回系统默认浏览器（普通标签页）；profile 写在 `~/Library/Application Support/ChinaLawKB/ChromeProfile/`。
 - **窗口**：一律使用标准系统标题栏，不加载 `winctl.ps1`、不调用 PowerShell / Win32；`/api/window` 在 macOS 返回 `unsupported on macOS`，前端不会尝试自绘窗口按钮。
 - 与 Windows 版一致：探测／复用 `127.0.0.1:18730`、3 分钟轮询官方更新、关闭窗口后服务常驻。
@@ -55,6 +61,17 @@ Windows 下可打包成**单文件 exe**，macOS 下可打包成**单个 `.app`*
 > 之后可正常双击；也可右键 → 打开。单架构包由 `node build-mac.js --arch=arm64` / `--arch=x64` 生成，`launcher` 在找不到首选运行时时会回退扫描包内 `node-*`，因此同一份启动器适用于三种包。
 
 **为什么不做 SEA 注入**：macOS 要求被注入的 Mach-O 必须重新 `codesign`，否则系统直接终止进程；因此 macOS 版改用官方已签名的 Node 二进制，把资源改为 `assets.bin` 单文件包，由 `CHINALAWKB_ASSETS` 环境变量指向，`sea-entry.js` 在非 SEA 且存在资源包时从中读取。功能等价，且不需要 Apple 签名环境。
+
+### 方式二（移动）：Android 版（v1.2.0）
+
+从 [Releases](https://github.com/sam591510/china-law-kb/releases) 的 **v1.2.0** 下载 `ChinaLawKB-android-1.2.0.apk`（11.1 MiB），传到 Android 7.0（API 24）及以上设备，在系统提示时允许「安装未知来源应用」后点击安装即可。应用名为「中国法律知识库」。
+
+- **单个自包含 APK**：`app/` 全部 21 个资源、`sync-state.json` 基线、思源宋体 WOFF2 与 OFL 许可证都在 `assets/` 里，签名用 v2 + v3；不需要 Node、不需要本地端口、不需要联网、不写外部存储。
+- **虚拟同源服务**：WebView 加载 `https://appassets.androidplatform.net/index.html`；`MainActivity` 的 `shouldInterceptRequest` 从 assets 返回静态资源，`Api.java` 应答 `/health` 与 `/api/*`。前端只在打包时把 `DEFAULT_API` 改成该 origin，并替换几处桌面版文案，检索逻辑与桌面版完全相同。
+- **完整离线功能**：353 部法律全文、24,020 条条文、31,651 条官方目录、条号定位、关系图谱、收藏／笔记／导出、主题与字号切换、内嵌思源宋体全部可用。返回键在应用内回退，官方原文链接交给系统浏览器打开。
+- **联网补充**：内置 66 条官方变更基线，点「立即检查」才访问国家法律法规数据库；`/api/latest` 与 `/api/search` 由 Java 侧代理上游。**不做 3 分钟后台常驻轮询**，以适配 Android 后台限制并省电。
+- Service Worker 由 `ServiceWorkerController` 挂同一条拦截链，离线缓存行为与桌面版一致；桌面版专属的「安装无边框窗口」提示条在打包时强制隐藏。
+- 构建：`python android/build-android.py`，需 JDK 17 + Android SDK build-tools 35 + `android.jar`（默认在 `<workspace>/tools/android-sdk/`，可用 `ANDROID_SDK_TOOLS` 指定）。中间产物放在纯 ASCII 临时目录，因为 `aapt2` / `zipalign` 在 Windows 上无法处理中文路径。
 
 ### 方式三：源码运行
 
@@ -91,6 +108,26 @@ node sync-service.js
 ---
 
 ## 主要功能
+
+### 近期更新（2026-12-20，v1.2.0）
+
+| 更新项 | 说明 |
+| --- | --- |
+| Android 版 | 新增 `android/`：单 Activity WebView 壳 + Java 虚拟同源服务，产出 `dist/ChinaLawKB-android-1.2.0.apk`（11.1 MiB，v2 + v3 签名，minSdk 24 / targetSdk 35） |
+| 无 Gradle 构建链 | `android/build-android.py` 用 JDK 17 + aapt2 + d8 + zipalign + apksigner 手工编译打包；中间目录强制 ASCII 路径 |
+| 前端零分叉 | 打包时仅改写 `app.js` 的 `DEFAULT_API` 与 9 处桌面版文案、`index.html` 的 noscript / 提示条样式；仓库源码不分叉 |
+| 接口复刻 | `Api.java` 应答 `/health`、`/api/changes`、`/api/sync-status`、`/api/force-check`、`/api/latest`、`/api/search`、`/api/window`，并代理 `flk.npc.gov.cn` 上游 |
+| 构建工具链 | 本机无 Java / Android SDK，下载 Temurin JDK 17、build-tools 35、`platform-35` 到 `tools/android-sdk/`（约 316 MB，不入仓库） |
+
+### 近期更新（2026-12-18，本地构建，未发布）
+
+| 更新项 | 说明 |
+| --- | --- |
+| 字体改为思源宋体 | 内嵌 `app/SourceHanSerifSC.woff2`（Source Han Serif SC / Noto Serif SC 同源字形子集，`wght` 200-900 可变字体，CJK 基本区 20992 字全覆盖）；正文与关系图谱 canvas 统一改用自定义族名 `CLKB Serif`，缺字时回退系统宋体类字体，不依赖目标机器是否安装思源宋体 |
+| 字体子集构建 | 新增 `make-font.py`，用 fontTools + brotli 从 24 MiB 系统可变字体裁出 7.78 MiB WOFF2；保留全部 OpenType 表、可变轴与版权／许可 name 记录 |
+| 四处清单同步 | `app/app.css` 的 `@font-face`、`app/index.html` 的字体 `preload`、`app/sw.js` 的 `SHELL` 与 `CACHE`（`v17`）、`sea-entry.js` 的 `ASSETS` 映射与 `.woff2` MIME；`app/` 资源由 19 个增至 21 个 |
+| 字体许可 | 新增 `app/OFL-SourceHanSerif.txt`（SIL OFL 1.1），随字体一同内嵌分发 |
+| 产物体积 | 主 exe 95.2 MiB、安装包 32.3 MiB（压缩率 33.9%）、macOS 三包 79.3 / 44.4 / 45.9 MiB；均为本地重建，线上 Release 未同步 |
 
 ### 近期更新（2026-12-15，v1.1.0）
 
@@ -154,12 +191,14 @@ node sync-service.js
 | 路径 | 说明 |
 | --- | --- |
 | `app/index.html` | 应用外壳：顶栏、导航树、结果列表、阅读器、状态栏 |
-| `app/app.css` / `app/app.js` | 样式与全部前端逻辑（检索、定位、阅读器、图谱、自动同步、无边框） |
+| `app/app.css` / `app/app.js` | 样式与全部前端逻辑（检索、定位、阅读器、图谱、自动同步、无边框）；CSS 顶部的 `@font-face` 引入内嵌思源宋体 |
 | `app/data.js` | 离线全文语料（gzip + base64） |
 | `app/official.js` | 官方目录快照（gzip + base64） |
 | `app/graph.js` | 关系图谱节点／边与预算坐标（gzip + base64） |
 | `app/icon-*.png` | 16/32/48/64/96/128/192/256/512 共 9 档图标，供 favicon、PWA manifest 与 exe 内嵌资源使用 |
-| `app/sw.js` | Service Worker 离线缓存（`china-law-kb-shell-v16`，缓存全部图标）；**改动 `app/` 下资源后请递增 `CACHE` 版本号** |
+| `app/SourceHanSerifSC.woff2` | 内嵌思源宋体子集（7.78 MiB，可变字重 200-900，CJK 基本区 20992 字） |
+| `app/OFL-SourceHanSerif.txt` | 字体的 SIL OFL 1.1 许可证全文，随字体一同内嵌分发 |
+| `app/sw.js` | Service Worker 离线缓存（`china-law-kb-shell-v17`，缓存全部图标与内嵌字体）；**改动 `app/` 下资源后请递增 `CACHE` 版本号** |
 | `app/manifest.webmanifest` | PWA 清单，`display_override: window-controls-overlay`；声明 9 档 `any` 图标 + 1 档 `maskable` |
 | `app/winctl.ps1` | 便携版原生无边框所用的 Win32 反射调用脚本（经 `-EncodedCommand` 传入，不落盘） |
 | `sea-entry.js` | exe / `.app` 共用入口：内嵌静态服务、上游代理、自动同步、三种窗口启动模式与原生窗口控制；支持 `CHINALAWKB_ASSETS` 单文件资源包 |
@@ -170,6 +209,11 @@ node sync-service.js
 | `build-installer.nsi` | NSIS 安装脚本：把单个主 exe 打成 setup 安装包，生成卸载器与快捷方式；完成页含「立即运行」与「在桌面创建快捷方式」两个复选框 |
 | `build-mac.js` | 生成 `dist/ChinaLawKB-macOS-<arch>-1.1.0.zip`：组装 `.app`、打包 `assets.bin`、按架构放入官方 Node、生成 plist/launcher 并压缩 |
 | `make-icns.py` | 从 `app/icon-*.png` 生成 macOS `app.icns`（10 个 PNG 条目，纯 Python，无需 `iconutil`） |
+| `make-font.py` | 用 fontTools + brotli 从思源宋体可变字体裁出 `app/SourceHanSerifSC.woff2`，并补齐 OFL 许可证 |
+| `android/AndroidManifest.xml` | Android 清单：单 Activity、中文应用名、INTERNET 权限、minSdk 24 / targetSdk 35 |
+| `android/src/.../MainActivity.java` | WebView 壳：`shouldInterceptRequest` 虚拟 https 同源服务、Service Worker 拦截、外链跳转、返回键回退 |
+| `android/src/.../Api.java` | Java 侧虚拟接口：同步基线、`/api/*` 应答与国家法律法规数据库上游代理（用 framework `org.json`） |
+| `android/build-android.py` | 无 Gradle 构建编排：改写前端资源 → javac → d8 → aapt2 → zipalign → apksigner → 校验 |
 | `set-exe-icon.py` | 用 Python `ctypes` 调 `UpdateResourceW` 写入天平图标 |
 | `make-icons.py` | 按尺寸矢量重绘 → `app/icon.ico` 的 16/24/32/48/64/128/256 共 7 帧 PNG；`python make-icons.py app --png` 可另导出各帧便于目检 |
 | `*.vbs` | 启动、安装桌面快捷方式、安装无边框窗口、开关机自启等本机脚本 |
@@ -182,11 +226,13 @@ node sync-service.js
 ```bash
 node build-official.js   # 需 curl 与网络，刷新官方目录快照
 node build-graph.js      # 离线运行，依赖 app/data.js 与 official-catalog.json
+python make-font.py      # 重新生成内嵌思源宋体 WOFF2，需 fonttools + brotli（仅字体改动时）
 node build-exe.js        # 生成单文件 exe，需 Node 20+、postject（优先本机 npx 缓存）、可选 Python
 makensis.exe build-installer.nsi   # 生成 NSIS 安装包，需 NSIS 3.x（脚本需 UTF-8 BOM）
 node build-mac.js        # 生成 macOS 通用 .app + zip，需 curl 与 Python 3
 node build-mac.js --arch=arm64     # 只打 Apple Silicon 包（约 36 MiB）
 node build-mac.js --arch=x64       # 只打 Intel 包
+python android/build-android.py   # 生成 dist/ChinaLawKB-android-1.2.0.apk，需 JDK 17 + Android build-tools 35
 ```
 
 - `build-graph.js` 会把未解析书名号与低置信度匹配写入 `graph-report.json`，供人工复核，不会把猜测关系混进图谱。
@@ -194,11 +240,13 @@ node build-mac.js --arch=x64       # 只打 Intel 包
 - `build-exe.js` 的图标步骤失败不阻断构建（保留默认图标），可单独执行 `python set-exe-icon.py <exe> app/icon.ico` 重试。
 - **图标清晰度**：旧版 `icon.ico` 的小尺寸帧由 512px 母版直接缩小，约 8px 宽的白色线条缩到 48px 只剩 0.75px，被平均成灰粉色渐变，而桌面／任务栏恰好用 16/32/48 帧，因此观感发糊。`make-icons.py` 改为按尺寸重绘同一图形：线宽 `max(1.25, 0.016×尺寸)` 像素、4x 超采样抗锯齿、窄化过渡带，并对 ≤24px 帧省略内边框与盘中央吊线。改动配色或几何后运行 `python make-icons.py` 重新生成，再对已有 exe 执行 `set-exe-icon.py` 即可（无需重建 SEA blob）。
 - **图标资源同步清单**：新增或替换 `app/icon-*.png` 后，需同步 `app/index.html` 的 favicon 链接、`app/manifest.webmanifest` 的 `icons`、`app/sw.js` 的 `SHELL` 列表与 `CACHE` 版本号、`sea-entry.js` 的 `ASSETS` 映射，最后重跑 `node build-exe.js`；四者任一遗漏都会造成资源 404、离线缓存缺图，或浏览器回退到拉伸的小尺寸图标。
+- **字体资源同步清单**：改动或替换字体后，需同步 `app/app.css` 的 `@font-face`、`app/index.html` 的 `preload`、`app/sw.js` 的 `SHELL` 列表与 `CACHE` 版本号、`sea-entry.js` 的 `ASSETS` 映射与 `.woff2` MIME，最后重跑 `node build-exe.js` 与 `node build-mac.js`；任一处遗漏都会造成字体 404 或离线缓存缺字体而回退系统宋体。`build-exe.js` 与 `build-mac.js` 均自动枚举 `app/` 全部文件，无需在构建脚本中登记。
 - **postject 注入**：第 4 步优先复用 `%LOCALAPPDATA%\npm-cache\_npx` 下已下载的 `postject/dist/cli.js`，避免 npm registry 临时 502 使构建中断；缓存缺失时回退 `npx --yes postject`，可用 `NPM_REGISTRY` 环境变量切换镜像。
-- **NSIS 安装包**：`build-installer.nsi` 以 `/SOLID lzma` 压缩，把 87 MiB 主 exe 压进约 24.4 MiB 的 setup（压缩率 27.9%）；可用 `/DAPP_SRC=<路径>` 指定其它位置的主程序。安装包里只有一条 `File` 指令，不附带任何附加文件；`MUI_ICON` 在编译期写入天平图标，**不要**用 `set-exe-icon.py` 改写 setup exe（NSIS 的压缩数据是 PE 尾部 overlay，UpdateResourceW 会将其丢弃）。静默安装支持 `/S`，卸载器同样支持 `/S`；带界面安装时可在目录页选择位置，已安装路径由 `InstallDirRegKey` 记忆。完成页的桌面快捷方式复选框由 `MUI_FINISHPAGE_SHOWREADME` + `MUI_FINISHPAGE_SHOWREADME_FUNCTION` 改造而成（MUI2 没有原生 shortcut 复选框，借用其 Leave 回调调用 `CreateDesktopShortcut`）；升级安装会先删除旧桌面快捷方式，再按本次勾选结果决定是否重建。
+- **NSIS 安装包**：`build-installer.nsi` 以 `/SOLID lzma` 压缩，把约 95 MiB 主 exe 压进约 32.3 MiB 的 setup（压缩率 33.9%）；可用 `/DAPP_SRC=<路径>` 指定其它位置的主程序。安装包里只有一条 `File` 指令，不附带任何附加文件；`MUI_ICON` 在编译期写入天平图标，**不要**用 `set-exe-icon.py` 改写 setup exe（NSIS 的压缩数据是 PE 尾部 overlay，UpdateResourceW 会将其丢弃）。静默安装支持 `/S`，卸载器同样支持 `/S`；带界面安装时可在目录页选择位置，已安装路径由 `InstallDirRegKey` 记忆。完成页的桌面快捷方式复选框由 `MUI_FINISHPAGE_SHOWREADME` + `MUI_FINISHPAGE_SHOWREADME_FUNCTION` 改造而成（MUI2 没有原生 shortcut 复选框，借用其 Leave 回调调用 `CreateDesktopShortcut`）；升级安装会先删除旧桌面快捷方式，再按本次勾选结果决定是否重建。
 - **macOS 构建**：`build-mac.js` 默认从 `.mac-node/` 缓存读取官方 `node-v22.14.0-darwin-{arm64,x64}.tar.xz` 中的 `bin/node`，缺失时自动从 nodejs.org 下载并用 Python `tarfile` 解压；可用 `MAC_NODE_DIR` 指向已有 `node-arm64` / `node-x64` 的目录。脚本会校验 Mach-O 头（`0xfeedfacf` 与 `cputype`），避免误用 Windows 二进制。`assets.bin` 由 `app/` 全部文件按固定索引格式打包，与 `sea-entry.js` 的 `loadAssetPack()` 一一对应。zip 写入时显式设置 Unix 权限位：目录 `0755`、`launcher` 与 `node-*` 为 `0755`，其余 `0644`——**权限位丢失会导致解压后 `.app` 无法启动**。
 - **macOS 图标**：`make-icns.py` 用 `icp4/icp5/icp6/ic07/ic08/ic09` 对应 16～512，另用 `ic11`～`ic14` 提供 @2x 条目；条目数据直接内嵌 PNG，macOS 10.7+ 原生支持。
-- **构建产物** `sea-config.json`、`sea-prep.blob`、`*.exe`（含 setup 安装包）、`dist/` 与 `.mac-node/` 均不入仓库。
+- **Android 构建**：`android/build-android.py` 不用 Gradle / Android Studio，依次调用 `javac -bootclasspath android.jar`、`D8 --min-api 24`、`aapt2 compile/link`、`zipalign -f 4` 与 `apksigner sign`；`classes.dex` 与 `assets/` 用 Python `zipfile` 追加进 `aapt2` 产出的基础 APK。工具目录由 `ANDROID_SDK_TOOLS` 或自动扫描 `<WorkBuddy>/*/tools/android-sdk` 定位；`CLKB_BUILD_DIR` 可覆盖中间目录。签名证书为自签 keystore，首次构建时生成并固化在 `tools/android-sdk/clkb-debug.keystore`（不入仓库），**升级安装须用同一证书**，否则签名不一致会导致安装失败。字体与 PNG 等已压缩资源用 `ZIP_STORED` 写入以便 `zipalign` 对齐。
+- **构建产物** `sea-config.json`、`sea-prep.blob`、`*.exe`（含 setup 安装包）、`*.apk`、`dist/` 与 `.mac-node/` 均不入仓库。
 
 ---
 
@@ -226,6 +274,7 @@ node build-mac.js --arch=x64       # 只打 Intel 包
 - **图谱是抽取结果**：法条里没有双链，关系靠 `《X法》第N条` 文本抽取，短名只做精确匹配；未解析项见 `graph-report.json`。
 - **安装版本机改动**：安装版只写 `%LOCALAPPDATA%\Programs\中国法律知识库\` 下两个文件、开始菜单快捷方式、`HKCU` 卸载项，以及（仅当完成页勾选时）桌面快捷方式；不写系统目录、不请求管理员权限；卸载时运行数据默认保留，需显式确认才会删除。取消勾选后桌面不会留下任何快捷方式。
 - **无边框兼容性**：便携版去边框依赖 PowerShell 反射调用 Win32，个别组策略受限环境会自动降级为系统标题栏；若需确定性结果，直接使用文件名含「有边框 / Framed」的 exe 或 `--framed`，功能不受影响。macOS 一律使用系统标题栏。
+- **Android 边界**：`minSdk 24`（Android 7.0+），依赖系统 WebView 支持 `DecompressionStream`、WOFF2 可变字体与 Service Worker；未做 3 分钟后台常驻轮询（按需检查）；自签名证书安装时系统会提示「未知来源」，升级必须用同一 keystore；构建与静态／Chromium 无头校验在 Windows 上完成，**未在真实 Android 设备实机验证**。
 - **macOS 边界**：`.app` 未做 Apple Developer ID 签名与公证，需用户手动去除 quarantine 属性；未内置浏览器运行时，依赖系统已安装的 Chrome / Edge / Chromium（找不到时退回默认浏览器），也不提供无边框窗口与安装器/卸载器。构建与静态校验在 Windows 上完成，**未在真实 Mac 上实机运行验证**。
 - **图标资源**：`icon.ico` 的 7 帧用于桌面／任务栏／资源管理器，`app/icon-*.png` 的 9 档用于 favicon 与 PWA manifest，两套资源由同一套归一化几何生成，互不替代。
-- **许可**：本项目未指定开源许可证。法律法规文本版权归原发布机关所有；源码仅供个人学习、研究与非商业使用，转载与二次分发请先自行确认合规要求。
+- **许可**：本项目未指定开源许可证；内嵌字体 `app/SourceHanSerifSC.woff2` 单独适用 SIL Open Font License 1.1（版权归 Adobe，全文见 `app/OFL-SourceHanSerif.txt`），子集化后以自定义族名 `CLKB Serif` 使用，未使用保留字体名 `Source`。法律法规文本版权归原发布机关所有；源码仅供个人学习、研究与非商业使用，转载与二次分发请先自行确认合规要求。
