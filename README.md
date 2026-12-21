@@ -66,9 +66,11 @@ Windows 下可打包成**单文件 exe**，macOS 下可打包成**单个 `.app`*
 
 从 [Releases](https://github.com/sam591510/china-law-kb/releases) 的 **v1.2.0** 下载 `ChinaLawKB-android-1.2.0.apk`（11.1 MiB），传到 Android 7.0（API 24）及以上设备，在系统提示时允许「安装未知来源应用」后点击安装即可。应用名为「中国法律知识库」。
 
-- **单个自包含 APK**：`app/` 全部 21 个资源、`sync-state.json` 基线、思源宋体 WOFF2 与 OFL 许可证都在 `assets/` 里，签名用 v2 + v3；不需要 Node、不需要本地端口、不需要联网、不写外部存储。
+- **单个自包含 APK**：`app/` 资源（不含 `graph.js`）、移动版专属 `mobile.css` / `mobile.js`、`sync-state.json` 基线、思源宋体 WOFF2 与 OFL 许可证都在 `assets/` 里，签名用 v2 + v3；不需要 Node、不需要本地端口、不需要联网、不写外部存储。
 - **虚拟同源服务**：WebView 加载 `https://appassets.androidplatform.net/index.html`；`MainActivity` 的 `shouldInterceptRequest` 从 assets 返回静态资源，`Api.java` 应答 `/health` 与 `/api/*`。前端只在打包时把 `DEFAULT_API` 改成该 origin，并替换几处桌面版文案，检索逻辑与桌面版完全相同。
-- **完整离线功能**：353 部法律全文、24,020 条条文、31,651 条官方目录、条号定位、关系图谱、收藏／笔记／导出、主题与字号切换、内嵌思源宋体全部可用。返回键在应用内回退，官方原文链接交给系统浏览器打开。
+- **完整离线功能**：353 部法律全文、24,020 条条文、条号定位、收藏／笔记／导出、主题与字号切换、内嵌思源宋体全部可用。移动版**只展示已并入本地全文的法规**（官方目录树只保留「★ 本地全文」分组），不提供关系图谱。返回键在应用内回退，官方原文链接交给系统浏览器打开。
+- **系统栏适配**：`MainActivity` 用 `WindowInsets` 读出状态栏／手势栏高度，经 `CLKB.insets()` 与 `evaluateJavascript` 注入 CSS 变量 `--sa-top` / `--sa-bottom`，顶栏与底栏各留出等高占位，控件不与系统栏重叠。底栏为「目录 / 我的」两项，点开法规自动进入阅读器。
+- **移动版版式与交互**：目录页顶栏为左侧应用图标 + 居中加粗「中国法律知识库」，检索入口在「法规目录」标题下方的搜索栏（输入即进入结果页）；「法规目录」徽章显示已并入本地全文的 **353 部**，不再显示合并后官方清单 31,660 条。分类按内置法律重新归为 9 类并可折叠以扩大结果区，检索历史超过一行时同样折叠、可点击展开；设计单位 `--u` 按视口等比缩放、宽屏内容列居中，手机／平板／折叠屏的视觉密度一致。
 - **联网补充**：内置 66 条官方变更基线，点「立即检查」才访问国家法律法规数据库；`/api/latest` 与 `/api/search` 由 Java 侧代理上游。**不做 3 分钟后台常驻轮询**，以适配 Android 后台限制并省电。
 - Service Worker 由 `ServiceWorkerController` 挂同一条拦截链，离线缓存行为与桌面版一致；桌面版专属的「安装无边框窗口」提示条在打包时强制隐藏。
 - 构建：`python android/build-android.py`，需 JDK 17 + Android SDK build-tools 35 + `android.jar`（默认在 `<workspace>/tools/android-sdk/`，可用 `ANDROID_SDK_TOOLS` 指定）。中间产物放在纯 ASCII 临时目录，因为 `aapt2` / `zipalign` 在 Windows 上无法处理中文路径。
@@ -109,13 +111,23 @@ node sync-service.js
 
 ## 主要功能
 
+### 近期更新（2026-12-21，移动版迭代）
+
+| 更新项 | 说明 |
+| --- | --- |
+| 法规目录数量口径 | Android 版「法规目录」徽章由合并后 31,660 条改为 **353 部**（已并入本地全文），与 9 类内置法律分类一致；桌面版仍显示 31,660 条 |
+| 内置法律分类筛选 | 按 353 部本地全文重新归为 9 类（宪法与宪法相关法 77、民法商法 25、行政法 75、经济法 73、社会法 32、生态环境法 27、刑法 9、诉讼与非诉讼程序法 10、法律解释 25），默认折叠，选中后本地全文与条文命中同步按类过滤 |
+| 折叠与视图修复 | 分类块、检索历史均可折叠／展开；修复「阅读历史」返回目录的状态错乱、检索历史与条号定位点击不跳转（隐藏子树导致 `focus()` / `scrollIntoView()` 被丢弃） |
+| 屏幕自适应 | `mobile.css` 引入设计单位 `--u = clamp(1px, 100vw/420, 1.32px)` 与居中内容列 `--col`，平板与折叠屏不再拉伸错位 |
+| 界面精简 | 底栏精简为「目录 / 我的」，移除关系图谱与「联网补充」快捷入口，目录页顶栏改品牌栏；生僻符号统一净化为汉字，避免 Android 字体回退成豆腐块 |
+
 ### 近期更新（2026-12-20，v1.2.0）
 
 | 更新项 | 说明 |
 | --- | --- |
 | Android 版 | 新增 `android/`：单 Activity WebView 壳 + Java 虚拟同源服务，产出 `dist/ChinaLawKB-android-1.2.0.apk`（11.1 MiB，v2 + v3 签名，minSdk 24 / targetSdk 35） |
 | 无 Gradle 构建链 | `android/build-android.py` 用 JDK 17 + aapt2 + d8 + zipalign + apksigner 手工编译打包；中间目录强制 ASCII 路径 |
-| 前端零分叉 | 打包时仅改写 `app.js` 的 `DEFAULT_API` 与 9 处桌面版文案、`index.html` 的 noscript / 提示条样式；仓库源码不分叉 |
+| 前端零分叉 | 打包时改写 `app.js` 的 `DEFAULT_API`、桌面版文案与移动版专属分类／数量规则，向 `index.html` 注入 `mobile.css` / `mobile.js`；仓库源码不分叉 |
 | 接口复刻 | `Api.java` 应答 `/health`、`/api/changes`、`/api/sync-status`、`/api/force-check`、`/api/latest`、`/api/search`、`/api/window`，并代理 `flk.npc.gov.cn` 上游 |
 | 构建工具链 | 本机无 Java / Android SDK，下载 Temurin JDK 17、build-tools 35、`platform-35` 到 `tools/android-sdk/`（约 316 MB，不入仓库） |
 
@@ -180,7 +192,8 @@ node sync-service.js
 | 本地全文 `app/data.js` | 353 部、24,020 条、约 304 万字 | 2026-10-22 |
 | 官方目录 `app/official.js` | 31,651 条、34 个分类节点，含标题／公布／施行／效力状态／制定机关／法规性质 | 2026-11-29 |
 | 关系图谱 `app/graph.js` | 404 节点、1,171 条结构边；跨法引用 465 条、本法内引用 1,304 条 | 随本地全文构建 |
-| 合并后法规目录 | 约 31,660 条，其中 353 部可直接阅读全文 | — |
+| 合并后法规目录（桌面版） | 31,660 条（官方快照 31,651 + 本地额外 9），其中 353 部可直接阅读全文 | — |
+| Android 版法规目录 | 353 部已并入本地全文，按 9 类分组筛选；「法规目录」徽章显示 353 部 | — |
 
 三个数据文件都采用同一格式：`gzip + base64` 后赋值为一个 `window.*_PAYLOAD` 字符串，浏览器端用 `DecompressionStream` 解压。全文正文以 `\u0002` 分块、`\u0001` 分字段，块类型 `H`（标题）／`A`（条文）／`P`（段落），因此 2.9 MB 的 `data.js` 就能装下全部语料，且不需要任何后端数据库。
 
