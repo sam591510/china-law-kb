@@ -65,10 +65,32 @@ Function CreateDesktopShortcut
 FunctionEnd
 
 Section "安装"
+  ; 升级安装的失败链路：旧版会以后台服务形式常驻并占用 18730，同时锁住主程序文件。
+  ;   a) 文件被锁 → File 覆盖失败，安装看似完成但目录里仍是旧 exe；
+  ;   b) 即使文件替换成功 → 旧服务仍占着 18730，新 exe 启动时探测到「服务健康」就只当启动器，
+  ;      浏览器拿到的仍是旧资源，界面不更新。
+  ; 因此在写入前结束同名进程，并允许重试；仍失败则明确报错，不留下「假安装完成」。
   SetOutPath "$INSTDIR"
   SetOverwrite on
-  ; 唯一被安装的文件：全部资源已内嵌在 SEA blob 中
-  File "/oname=${EXENAME}" "${APP_SRC}"
+  StrCpy $9 0
+  retryInstall:
+    ; 先结束常驻后台服务；/T 连带结束其子进程，避免句柄延迟释放
+    nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM "${EXENAME}" /F /T'
+    Pop $0
+    Pop $1
+    DetailPrint "结束旧版进程：$1"
+    ; 进程退出到句柄释放有短暂延迟，等一拍再写入
+    Sleep 800
+    ; 唯一被安装的文件：全部资源已内嵌在 SEA blob 中
+    File "/oname=${EXENAME}" "${APP_SRC}"
+    IfErrors 0 installed
+    IntOp $9 $9 + 1
+    DetailPrint "写入被占用，重试第 $9 次"
+    IntCmp $9 3 0 retryInstall retryInstall
+    MessageBox MB_ICONSTOP|MB_OK \
+      "无法写入：$\r$\n$INSTDIR\${EXENAME}$\r$\n$\r$\n该文件仍被其他进程占用（通常是旧版后台服务未退出）。$\r$\n请在任务管理器中结束「${APPNAME}」后重新运行安装程序。"
+    Abort
+  installed:
   WriteUninstaller "$INSTDIR\${UNINSTNAME}"
 
   ; 开始菜单快捷方式始终创建（图标取主程序内嵌的 7 帧 ICO）
@@ -97,6 +119,11 @@ skipDesktop:
 SectionEnd
 
 Section "Uninstall"
+  ; 与安装同理：常驻后台服务会锁住主程序文件，先结束再删，否则卸载后残留 exe
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM "${EXENAME}" /F /T'
+  Pop $0
+  Pop $1
+  Sleep 800
   Delete "$INSTDIR\${EXENAME}"
   Delete "$INSTDIR\${UNINSTNAME}"
   Delete "$DESKTOP\${APPNAME}.lnk"
