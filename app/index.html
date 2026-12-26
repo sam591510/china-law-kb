@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>中国法律知识库 · 桌面版</title>
 <link rel="stylesheet" href="app.css">
+<link rel="preload" as="font" type="font/woff2" href="SourceHanSerifSC.woff2" crossorigin>
 <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=4">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=4">
 <link rel="icon" type="image/png" sizes="64x64" href="icon-64.png?v=4">
@@ -120,7 +121,7 @@
 
       <article id="official-doc" hidden>
         <div class="rd-bar">
-          <button class="rd-btn" id="od-back" title="返回目录">← 目录</button>
+          <button class="rd-btn" id="od-back" title="返回目录">目录</button>
           <div class="rd-spacer"></div>
           <button class="rd-btn" id="od-graph" title="在关系图谱中定位并放大该法规" hidden>◈ 定位图谱</button>
           <button class="rd-btn" id="od-copy" title="复制官方原文链接">⧉ 复制链接</button>
@@ -136,7 +137,7 @@
 
       <article id="reader-doc" hidden>
         <div class="rd-bar">
-          <button class="rd-btn" id="rd-back" title="返回列表">← 目录</button>
+          <button class="rd-btn" id="rd-back" title="章节目录">目录</button>
           <div class="rd-spacer"></div>
           <button class="rd-btn" id="rd-graph" title="在关系图谱中定位并放大该法规" hidden>◈ 定位图谱</button>
           <button class="rd-btn" id="rd-fav" title="收藏 / 取消收藏 (Ctrl D)">☆ 收藏</button>
@@ -149,7 +150,6 @@
         <div class="rd-scroll" id="rd-scroll">
           <h1 id="rd-title"></h1>
           <div class="rd-meta" id="rd-meta"></div>
-          <details class="rd-toc" id="rd-toc"><summary>目录 <span id="rd-toc-n"></span></summary><ul id="rd-toc-ul"></ul></details>
           <div id="rd-body" class="rd-body"></div>
           <div class="rd-end" id="rd-end">— 全文完 —</div>
         </div>

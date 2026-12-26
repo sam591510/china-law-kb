@@ -70,7 +70,8 @@ const ASSETS = {
   "/icon-48.png": "app/icon-48.png", "/icon-64.png": "app/icon-64.png",
   "/icon-96.png": "app/icon-96.png", "/icon-128.png": "app/icon-128.png",
   "/icon-192.png": "app/icon-192.png", "/icon-256.png": "app/icon-256.png",
-  "/icon-512.png": "app/icon-512.png"
+  "/icon-512.png": "app/icon-512.png",
+  "/SourceHanSerifSC.woff2": "app/SourceHanSerifSC.woff2"
 };
 const WINCTL_ASSET = "app/winctl.ps1";
 const MIME = {
@@ -78,7 +79,7 @@ const MIME = {
   ".js": "application/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png",
   ".ico": "image/x-icon", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8",
-  ".map": "application/json; charset=utf-8"
+  ".map": "application/json; charset=utf-8", ".woff2": "font/woff2"
 };
 /* macOS .app 用单文件资源包替代 node:sea assets。
  * 格式：magic "CLKB" | version u8 | count u32LE |
@@ -346,6 +347,63 @@ function winCtlAsync(action) {
   } catch (e) {}
 }
 
+/* 启动后把独立窗口托到最大化。
+ * PWA(--app-id) 路径不接受 --window-size 等启动参数，窗口几何由浏览器按
+ * 自身保存的站点状态决定；配置文件又会在启动时被回写覆盖，因此直接在
+ * 启动器侧用 Win32 句柄定位独立浏览器窗口并 SW_MAXIMIZE。
+ * 匹配规则：可见顶层窗口 + 进程为 msedge/chrome/msedgewebview2 + 标题以
+ * 「中国法律知识库」开头，或句柄对应命令行含本机服务端口（最稳，不依赖中文）。
+ * 仅在窗口尚未最大化时执行，不影响用户后续手动还原。 */
+function scheduleMaximize(port) {
+  if (IS_MAC) return;
+  const ps = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    "$port='" + port + "'",
+    "$prefix=[char]0x4E2D+[char]0x56FD+[char]0x6CD5+[char]0x5F8B+[char]0x77E5+[char]0x8BC6+[char]0x5E93",
+    "Add-Type @'",
+    "using System;using System.Text;",
+    "using System.Runtime.InteropServices;",
+    "public class ML {",
+    "  [DllImport(\"user32.dll\")] public static extern bool IsZoomed(IntPtr h);",
+    "  [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);",
+    "  public delegate bool EnumWindows(IntPtr h,IntPtr l);",
+    "  [DllImport(\"user32.dll\")] public static extern bool EnumWindows(EnumWindows cb,IntPtr l);",
+    "  [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);",
+    "  [DllImport(\"user32.dll\")] public static extern int GetWindowText(IntPtr h,StringBuilder s,int n);",
+    "  [DllImport(\"user32.dll\")] public static extern bool IsWindowVisible(IntPtr h);",
+    "}",
+    "'@",
+    "$hit=[IntPtr]::Zero",
+    "[ML]::EnumWindows({ param($h,$l)",
+    "  if(-not [ML]::IsWindowVisible($h)){return $true}",
+    "  $pid=0",
+    "  [void][ML]::GetWindowThreadProcessId($h,[ref]$pid)",
+    "  $pr=Get-Process -Id $pid -ErrorAction SilentlyContinue",
+    "  if(-not $pr){return $true}",
+    "  $pn=$pr.ProcessName",
+    "  if($pn -ne 'msedge' -and $pn -ne 'chrome' -and $pn -ne 'msedgewebview2'){return $true}",
+    "  $sb=New-Object System.Text.StringBuilder 256",
+    "  [void][ML]::GetWindowText($h,$sb,256)",
+    "  $t=$sb.ToString()",
+    "  $matchTitle=$t -and $t.StartsWith($prefix)",
+    "  $matchCmd=$false",
+    "  try { $cli=(Get-CimInstance Win32_Process -Filter ('ProcessId='+$pid)).CommandLine; if($cli -and $cli.Contains('127.0.0.1:'+$port)){$matchCmd=$true} } catch {}",
+    "  if($matchTitle -or $matchCmd){ $script:hit=$h }",
+    "  return $true",
+    "},[IntPtr]::Zero) | Out-Null",
+    "if($hit -ne [IntPtr]::Zero -and -not [ML]::IsZoomed($hit)){ [ML]::ShowWindow($hit,3) | Out-Null }"
+  ].join("\r\n");
+  const b64 = Buffer.from(ps, "utf16le").toString("base64");
+  [1200, 2600, 4500, 7000].forEach(t => setTimeout(() => {
+    try {
+      const c = spawn(psPath(),
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", b64],
+        { stdio: "ignore", windowsHide: true });
+      c.unref();
+    } catch (e) {}
+  }, t));
+}
+
 /* ---------------- HTTP ---------------- */
 function json(res, code, obj) {
   const buf = Buffer.from(JSON.stringify(obj), "utf8");
@@ -497,6 +555,33 @@ function pwaProfileDir() {
   }
   return null;
 }
+/* 已安装 PWA 会把站点状态（窗口几何、上次标题栏状态）缓存在常规 Edge profile。
+ * 每次启动后直接改写缓存里的站点窗口状态为最大化铺满，覆盖其旧的常规尺寸；
+ * 否则 PWA 首次启动读旧缓存，前端框架再把自己的状态写回磁盘。 */
+function repairPwaCache() {
+  if (IS_MAC) return;
+  const profile = pwaProfileDir();
+  if (!profile) return;
+  const pref = path.join(profile, "Default", "Preferences");
+  try {
+    const j = JSON.parse(fs.readFileSync(pref, "utf8"));
+    const prefix = "_crx__" + PWA_ID;
+    let touched = false;
+    const wp = j.browser && j.browser.window_placement;
+    if (wp) { wp.maximized = true; wp.left = 0; wp.top = 0; wp.right = 1536; wp.bottom = 912; touched = true; }
+    const ap = j.browser && j.browser.app_window_placement;
+    if (ap) {
+      for (const k of Object.keys(ap)) {
+        if (k.indexOf(prefix) < 0) continue;
+        const h = ap[k] && ap[k].html ? ap[k].html : ap[k];
+        if (h && typeof h === "object") {
+          h.maximized = true; h.left = 0; h.top = 0; h.right = 1536; h.bottom = 912; touched = true;
+        }
+      }
+    }
+    if (touched) fs.writeFileSync(pref, JSON.stringify(j), "utf8");
+  } catch (e) { /* 配置被占用/损坏时跳过，不影响主流程 */ }
+}
 function portableProfile() {
   const d = path.join(dataDir(), IS_MAC ? "ChromeProfile" : "EdgeProfile");
   try { fs.mkdirSync(d, { recursive: true }); } catch (e) {}
@@ -551,6 +636,7 @@ async function main() {
   const existing = !FORCE_PORT && await probe(DEFAULT_PORT);
   if (!existing) PORT = await listenAuto(FORCE_PORT || DEFAULT_PORT);
   else PORT = DEFAULT_PORT;
+  repairPwaCache();                  // 先把 PWA 缓存里的旧窗口状态改回最大化
   let frameless = false;
   if (!NO_BROWSER) frameless = openBrowser(PORT, existing);
   if (!existing) {
@@ -559,6 +645,7 @@ async function main() {
     setInterval(checkUpstream, POLL_MS); // 之后每 3 分钟轮询，检测新法/修订/效力变化
     if (frameless) scheduleEnsure();
   }
+  if (!NO_BROWSER) scheduleMaximize(PORT);
   // 复用已有服务时本进程只是启动器，短暂停留后退出；自起服务时由 server handle 常驻
   if (existing) setTimeout(() => process.exit(0), 1500);
 }

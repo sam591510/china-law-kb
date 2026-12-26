@@ -1,4 +1,14 @@
 /* 中国法律知识库 · 桌面版 */
+/* 思源宋体（Source Han Serif SC / Noto Serif SC 同源字形）子集，内嵌分发。
+ * 可变字体 wght 200-900，覆盖 CJK 基本区 20992 字；SIL OFL 1.1，见 app/OFL-SourceHanSerif.txt。
+ * 自定义族名避免与系统已安装的 "Source Han Serif SC"/"Noto Serif SC" 冲突。 */
+@font-face{
+  font-family:"CLKB Serif";
+  src:url("SourceHanSerifSC.woff2") format("woff2");
+  font-weight:200 900;
+  font-style:normal;
+  font-display:swap;
+}
 :root{
   --bg:#f2efe8; --panel:#fff; --panel2:#faf8f3; --fg:#1f2328; --fg2:#3a3f47;
   --muted:#7a8090; --line:#e2dcd0; --line2:#eee9df;
@@ -21,7 +31,7 @@ html[data-font="2"]{--font-scale:1.16}
 [hidden]{display:none !important}
 html,body{margin:0;padding:0;height:100%}
 body{
-  background:var(--bg);color:var(--fg);font:var(--fs)/1.7 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--fg);font:var(--fs)/1.7 "CLKB Serif","Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",serif;
   overflow:hidden;-webkit-font-smoothing:antialiased;
 }
 button,input,textarea{font-family:inherit}
@@ -209,18 +219,22 @@ mark{background:var(--mark);color:var(--mark-fg);padding:0 2px;border-radius:2px
 .rd-scroll h1{font-size:calc(23px * var(--font-scale));line-height:1.5;margin:0 0 14px;letter-spacing:.3px}
 .rd-meta{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 20px;font-size:11.5px;color:var(--muted)}
 .rd-meta span{border:1px solid var(--line);border-radius:20px;padding:2px 10px;background:var(--panel2)}
-.rd-toc{border:1px solid var(--line);border-radius:9px;padding:10px 16px;margin:0 0 26px;background:var(--panel2);max-height:330px;overflow:auto;font-size:12.5px}
-.rd-toc summary{cursor:pointer;font-weight:600;color:var(--fg2);list-style:none;user-select:none}
-.rd-toc summary::-webkit-details-marker{display:none}
-.rd-toc summary::before{content:"▸ ";color:var(--accent)}
-.rd-toc[open] summary::before{content:"▾ "}
-.rd-toc summary span{font-weight:400;color:var(--muted);font-size:11px;margin-left:6px}
-.rd-toc ul{list-style:none;margin:9px 0 0;padding:0;columns:2;column-gap:28px}
-.rd-toc li{break-inside:avoid;margin:2px 0}
-.rd-toc li a{color:var(--fg2)}
-.rd-toc li a:hover{color:var(--accent)}
-.rd-toc li.l1{font-weight:700;margin-top:6px}
-.rd-toc li.l2{padding-left:1.1em;font-size:12px}
+#rd-back,#od-back{min-width:62px;text-align:center}
+/* 章节目录弹窗：纵列章节 / 纵列法条 */
+.toc-tip{color:var(--muted);font-size:12px;margin:0 0 12px}
+.toc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}
+.toc-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;
+  border:1px solid var(--line);background:var(--panel2);color:var(--fg2);border-radius:8px;
+  padding:9px 12px;font-size:13px;line-height:1.5;cursor:pointer;transition:.12s}
+.toc-item:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.toc-list .l2 .toc-item{padding-left:26px;font-size:12.5px}
+.toc-list .l1 .toc-item{font-weight:600}
+.toc-t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+/* 右侧上下两行：上行条数，下行该章节所含条文的起止条号 */
+.toc-n{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto;
+  font-size:11px;color:var(--muted);white-space:nowrap;font-weight:400}
+.toc-range{font-size:10.5px;color:var(--muted);opacity:.82;font-weight:400}
+.toc-arts .toc-item{justify-content:flex-start}
 .rd-body{font-size:calc(14.5px * var(--font-scale));line-height:1.95;text-align:justify}
 .law-h{font-size:calc(17px * var(--font-scale));margin:30px 0 12px;padding-top:12px;border-top:1px solid var(--line);line-height:1.5}
 h3.law-h,h4.law-h{font-size:calc(14.5px * var(--font-scale));border-top:0;margin-top:20px;color:var(--fg2)}
@@ -453,7 +467,7 @@ html[data-theme="dark"] .sup-badge{background:#4a3d18;color:#f0d88a}
 
 /* ---------- 打印 ---------- */
 @media print{
-  #boot,#topbar,#nav,#sp-nav,#results,#sp-res,#statusbar,.rd-bar,.rd-toc,.art-ops,.modal-mask,.toast,#reader-empty{display:none !important}
+  #boot,#topbar,#nav,#sp-nav,#results,#sp-res,#statusbar,.rd-bar,.art-ops,.modal-mask,.toast,#reader-empty{display:none !important}
   #shell{display:block;height:auto}
   #workspace{display:block}
   #reader,#reader-doc{display:block;border:0;height:auto}

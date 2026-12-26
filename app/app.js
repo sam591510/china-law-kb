@@ -1098,7 +1098,7 @@
       if (label && wantLabel && GS.scale > 180) {
         ctx.globalAlpha = Math.min(alpha, 0.92);
         ctx.fillStyle = C.text;
-        ctx.font = (n.t === "c" ? "12px" : "11px") + " sans-serif";
+        ctx.font = (n.t === "c" ? "12px" : "11px") + ' "CLKB Serif", "Songti SC", "SimSun", serif';
         ctx.fillText(label, p[0] + r + 4, p[1] + 4);
       }
     }
@@ -1557,9 +1557,6 @@
          "公布 " + (offIt.g || "—"), "施行 " + (offIt.x || "—")]
       : ["官方动态记录", l.status || "官方新法", "公布 " + (l.published || "—"), "施行 " + (l.effective || "—")];
     $("rd-meta").innerHTML = meta.map(x => "<span>" + esc(x) + "</span>").join("");
-    $("rd-toc").hidden = true;
-    $("rd-toc-n").textContent = "";
-    $("rd-toc-ul").innerHTML = "";
     const sups = supOf(l.id);
     let html = '<div class="off-missing"><div class="om-h">⚖ 本库暂无该法规全文</div>' +
       "<p>这是国家法律法规数据库自动同步的<b>目录动态记录</b>。官方正文以受保护的 DOCX / OFD 附件提供，" +
@@ -1582,6 +1579,89 @@
     $("rd-scroll").scrollTop = 0;
     updateFavButton();
   }
+  /* ---------------- 章节目录弹窗 ----------------
+     正文顶部的章节目录块已移除，改由阅读器工具条的「目录」按钮打开。
+     一级弹窗按纵列列出章节，点击章节弹出该章下的法条纵列，点击法条跳转并高亮。 */
+  function chapterArticles(id, headAnchor) {
+    const blocks = parseDoc(id).blocks;
+    const start = blocks.findIndex(b => b.anchor === headAnchor);
+    if (start < 0) return [];
+    const lv = blocks[start].level || 1;
+    const out = [];
+    for (let i = start + 1; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (b.type === "H" && (b.level || 1) <= lv) break;   // 遇到同级 / 上级标题即止
+      if (b.type === "A") out.push(b);
+    }
+    return out;
+  }
+  function tocJump(anchor) {
+    closeModal();
+    const el = document.getElementById(anchor);
+    if (!el) return;
+    // 超长全文用平滑滚动会拖很久，且隐藏 / 后台窗口下可能被丢弃；直接换算瞬时定位
+    const sc = $("rd-scroll");
+    const prev = sc.style.scrollBehavior;
+    sc.style.scrollBehavior = "auto";
+    const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    sc.scrollTop = Math.max(0, top - sc.clientHeight / 3);
+    sc.style.scrollBehavior = prev;
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 2300);
+  }
+  /* 章节所含条文的起止条号：取自章下第一个与最后一个 A 块的 no（如「第一条」「第十二条」）。
+     数据里的条号本身是中文数字，直接用「至」连接，避免依赖字体子集之外的符号。 */
+  function tocRange(arts) {
+    if (!arts.length) return "";
+    const first = String(arts[0].no || "").trim();
+    const last = String(arts[arts.length - 1].no || "").trim();
+    if (!first || !last) return "";
+    return first === last ? first : first + "至" + last;
+  }
+  function tocArticleHtml(arts) {
+    return '<p class="toc-tip">' + (arts.length ? "共 " + arts.length + " 条 · 点击跳转到对应条文" : "本章暂无条文") + "</p>" +
+      '<ul class="toc-list toc-arts">' + arts.map(b =>
+        '<li><button class="toc-item" data-toc-art="' + esc(b.anchor) + '">' + esc(b.no || "条文") + "</button></li>").join("") + "</ul>";
+  }
+  function bindTocBody() {
+    $("modal-body").onclick = e => {
+      const t = e.target.closest ? e.target.closest("[data-toc-art],[data-toc-head]") : null;
+      if (!t) return;
+      if (t.dataset.tocArt) { tocJump(t.dataset.tocArt); return; }
+      const id = state.currentId; if (!id) return;
+      const hd = parseDoc(id).headings.find(x => x.anchor === t.dataset.tocHead);
+      if (!hd) return;
+      showModal(hd.text, tocArticleHtml(chapterArticles(id, hd.anchor)),
+        [{ label: "返回目录", onClick: openToc }, { label: "关闭", primary: true }]);
+      bindTocBody();
+    };
+  }
+  function openToc() {
+    // Android 版仍由 mobile.js 把该按钮作为「回检索列表」使用，两套逻辑不叠加
+    if (document.documentElement.dataset.app === "android") return;
+    const id = state.currentId;
+    if (!id || !hasBody(id)) { toast("请先打开一部可阅读全文的法规"); return; }
+    const p = parseDoc(id);
+    if (!p.headings.length) {
+      // 不分章的法律：直接列出全部条文
+      showModal("目录 · " + (BY_ID[id].title || ""),
+        tocArticleHtml(p.blocks.filter(b => b.type === "A")), [{ label: "关闭", primary: true }]);
+      bindTocBody(); return;
+    }
+    let h = '<p class="toc-tip">共 ' + p.headings.length + " 节 · 点击章节查看其中的法条（右侧为条数与起止条号）</p>" +
+      '<ul class="toc-list">';
+    for (const hd of p.headings) {
+      const arts = chapterArticles(id, hd.anchor), rg = tocRange(arts);
+      h += '<li class="l' + hd.level + '"><button class="toc-item" data-toc-head="' + esc(hd.anchor) + '">' +
+        '<span class="toc-t">' + esc(hd.text) + '</span>' +
+        '<span class="toc-n">' + arts.length + " 条" +
+        (rg ? '<span class="toc-range">' + esc(rg) + "</span>" : "") + "</span></button></li>";
+    }
+    h += "</ul>";
+    showModal("目录 · " + p.headings.length + " 节", h, [{ label: "关闭", primary: true }]);
+    bindTocBody();
+  }
+
   function renderReader(id, anchor) {
     const l = BY_ID[id]; if (!l) return;
     if ($("official-doc")) $("official-doc").hidden = true;
@@ -1594,11 +1674,6 @@
       "公布 " + (l.published || "—"), "施行 " + (l.effective || "—"),
       l.articles > 0 ? l.articles + " 条" : "不分条 · 全文"]
       .map(x => "<span>" + esc(x) + "</span>").join("");
-    $("rd-toc").hidden = false;
-    $("rd-toc-n").textContent = p.headings.length ? "· " + p.headings.length + " 节" : "";
-    $("rd-toc-ul").innerHTML = p.headings.map(h =>
-      '<li class="l' + h.level + '"><a href="#' + h.anchor + '" data-anchor="' + h.anchor + '">' + esc(h.text) + "</a></li>").join("");
-    $("rd-toc").open = p.headings.length > 0 && p.headings.length < 40;
 
     const notes = DB.notes[id] || {};
     const favSet = new Set(Object.keys(DB.favArts));
@@ -2540,7 +2615,7 @@
     });
 
     // 阅读器
-    $("rd-back").addEventListener("click", () => { toast("目录在左栏，结果在中栏"); $("tree-q").focus(); });
+    $("rd-back").addEventListener("click", openToc);
     $("rd-graph").addEventListener("click", graphLocateCurrent);
     $("od-graph").addEventListener("click", graphLocateCurrent);
     $("rd-fav").addEventListener("click", toggleFavLaw);
@@ -2564,12 +2639,6 @@
       if (act === "local" && b.dataset.local) openLaw(b.dataset.local);
       else if (act === "open") { const u = $("od-open").dataset.url; if (u) window.open(u, "_blank", "noopener"); }
       else if (act === "copy") copyText($("od-copy").dataset.url || "");
-    });
-    $("rd-toc-ul").addEventListener("click", e => {
-      const a = e.target.closest("a[data-anchor]"); if (!a) return;
-      e.preventDefault();
-      const el = document.getElementById(a.dataset.anchor);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     $("rd-body").addEventListener("click", e => {
       const mb = e.target.closest("[data-mact],[data-dynact]");

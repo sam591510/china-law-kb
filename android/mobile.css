@@ -1,0 +1,260 @@
+/* 中国法律知识库 · Android 移动版外观
+ * 仅由 build-android.py 注入打包副本，桌面 / macOS / exe 源码不加载本文件。
+ * 设计目标：单栏、大触控区、宋体正文按手机字号重排，不保留任何桌面版专属控件。 */
+html[data-app="android"]{
+  --tb-h:calc(56 * var(--u)); --m-tab-h:calc(60 * var(--u));
+  /* 系统状态栏 / 手势导航栏高度（CSS 像素），由 MainActivity 通过原生 WindowInsets 注入。
+   * 不依赖 env(safe-area-inset-*)，因为 Android WebView 在无刘海设备上常返回 0。 */
+  --sa-top:0px; --sa-bottom:0px;
+  --fs:calc(calc(16 * var(--u)) * var(--font-scale));
+  --m-radius:calc(14 * var(--u));
+}
+html[data-app="android"] body{
+  font-size:var(--fs);line-height:1.75;
+  -webkit-tap-highlight-color:transparent;
+}
+html[data-app="android"] button,
+html[data-app="android"] input{touch-action:manipulation}
+html[data-app="android"] ::-webkit-scrollbar{width:0;height:0}
+
+/* ---------- 骨架：顶栏 / 内容 / 底部导航 ---------- */
+html[data-app="android"] #shell{
+  /* 首行 = 状态栏占位 + 顶栏；末行 = 底部导航 + 手势栏占位。
+   * 占位区沿用顶栏 / 底栏的背景色，系统栏图标浮在应用配色之上（与参考应用一致）。 */
+  grid-template-rows:calc(var(--sa-top) + var(--tb-h)) minmax(0,1fr) calc(var(--m-tab-h) + var(--sa-bottom));
+  height:100vh;height:100dvh;
+}
+html[data-app="android"] #topbar{gap:calc(8 * var(--u));padding:var(--sa-top) calc(12 * var(--u)) 0;border-bottom:calc(1 * var(--u)) solid var(--line)}
+html[data-app="android"] .brand,
+html[data-app="android"] .titlebar-drag,
+html[data-app="android"] .wco-controls,
+html[data-app="android"] .win-controls,
+html[data-app="android"] .searchbox kbd,
+html[data-app="android"] .splitter,
+html[data-app="android"] #statusbar,
+html[data-app="android"] #install-tip,
+html[data-app="android"] .re-tips,
+html[data-app="android"] .tools .tbtn:nth-child(3),
+html[data-app="android"] .tools .tbtn:nth-child(4),
+html[data-app="android"] .tools .tbtn:nth-child(5){display:none !important}
+html[data-app="android"] .searchbox{
+  flex:1 1 auto;max-width:none;height:calc(40 * var(--u));border-radius:calc(20 * var(--u));
+  background:var(--panel2);border:calc(1 * var(--u)) solid var(--line);
+}
+html[data-app="android"] .searchbox:focus-within{box-shadow:none;border-color:var(--accent)}
+html[data-app="android"] .s-icon{font-size:calc(20 * var(--u));padding:0 calc(6 * var(--u)) 0 calc(14 * var(--u))}
+/* 输入框字号不低于 16px，可避免 Android WebView 聚焦时自动放大页面 */
+html[data-app="android"] .searchbox input{font-size:calc(16 * var(--u));padding:calc(9 * var(--u)) calc(6 * var(--u))}
+html[data-app="android"] #q-clear{font-size:calc(20 * var(--u));padding:0 calc(10 * var(--u))}
+/* 目录视图顶栏换成品牌标题栏：左上应用图标 + 正中间加粗标题；
+ * 顶栏工具按钮（⇅ 联网补充、◐ 主题）在移动版全部收进「我的」面板。 */
+html[data-app="android"] .tools{display:none !important}
+html[data-app="android"] #m-brand{
+  display:none;position:relative;flex:1 1 auto;height:100%;
+  align-items:center;justify-content:center;
+}
+html[data-app="android"][data-mview="nav"] #m-brand{display:flex}
+html[data-app="android"][data-mview="nav"] .searchbox{display:none !important}
+.mb-logo{position:absolute;left:0;width:calc(32 * var(--u));height:calc(32 * var(--u));border-radius:calc(8 * var(--u))}
+.mb-title{font-size:calc(18 * var(--u));font-weight:700;letter-spacing:calc(.5 * var(--u));color:var(--fg)}
+/* 目录页不再单列「联网补充」快捷入口，四个入口排成整齐的 2×2 */
+html[data-app="android"] .nq[data-view="supplements"]{display:none}
+html[data-app="android"] .tbtn{
+  width:calc(40 * var(--u));height:calc(40 * var(--u));border:0;background:transparent;border-radius:50%;
+  font-size:calc(19 * var(--u));color:var(--fg2);
+}
+html[data-app="android"] .tbtn:active{background:var(--accent-soft);color:var(--accent)}
+html[data-app="android"] .tbtn sup{font-size:calc(9 * var(--u))}
+
+/* ---------- 单栏视图切换 ---------- */
+html[data-app="android"] #workspace{
+  display:block;position:relative;overflow:hidden;background:var(--bg);
+}
+html[data-app="android"] #nav,
+html[data-app="android"] #results,
+html[data-app="android"] #reader,
+html[data-app="android"] #m-mine{
+  display:none;position:absolute;inset:0;width:100%;height:100%;
+  border:0;background:var(--bg);
+}
+html[data-app="android"][data-mview="nav"] #nav{display:flex;background:var(--panel)}
+html[data-app="android"][data-mview="results"] #results{display:flex}
+html[data-app="android"][data-mview="reader"] #reader{display:flex;background:var(--panel)}
+html[data-app="android"][data-mview="mine"] #m-mine{display:block;overflow:auto}
+/* 安卓版不提供关系图谱；官方目录树只保留「★ 本地全文」分组（仅已并入全文的法规） */
+html[data-app="android"] #tree .tg:not(.off-local-group){display:none !important}
+html[data-app="android"] #od-graph,
+html[data-app="android"] #rd-graph{display:none !important}
+
+/* ---------- 目录视图 ---------- */
+html[data-app="android"] .nav-quick{
+  padding:calc(10 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u));display:grid;grid-template-columns:1fr 1fr;gap:calc(8 * var(--u));
+}
+html[data-app="android"] .nq{
+  min-height:calc(46 * var(--u));border:calc(1 * var(--u)) solid var(--line);background:var(--panel2);
+  border-radius:calc(12 * var(--u));padding:calc(8 * var(--u)) calc(12 * var(--u));font-size:calc(14 * var(--u));
+}
+html[data-app="android"] .nq.on{background:var(--accent-soft);border-color:var(--accent)}
+html[data-app="android"] .nq.on::before{display:none}
+html[data-app="android"] .nq span{font-size:calc(17 * var(--u));width:calc(20 * var(--u))}
+html[data-app="android"] .nq i{font-size:calc(11 * var(--u));min-width:calc(20 * var(--u))}
+html[data-app="android"] .nav-sec-title{padding:calc(14 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u));font-size:calc(12 * var(--u))}
+html[data-app="android"] .nav-sec-title button{font-size:calc(12 * var(--u));padding:calc(6 * var(--u)) calc(10 * var(--u))}
+html[data-app="android"] .nav-history{padding:0 calc(14 * var(--u)) calc(6 * var(--u));gap:calc(7 * var(--u));max-height:calc(100 * var(--u))}
+html[data-app="android"] .hist-chip{font-size:calc(13 * var(--u));padding:calc(7 * var(--u)) calc(13 * var(--u))}
+html[data-app="android"] .tree-filter{padding:calc(4 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u))}
+html[data-app="android"] .tree-filter input{font-size:calc(16 * var(--u));padding:calc(10 * var(--u)) calc(13 * var(--u));border-radius:calc(10 * var(--u))}
+html[data-app="android"] .tree{padding:0 calc(10 * var(--u)) calc(24 * var(--u))}
+html[data-app="android"] .tg-h{min-height:calc(48 * var(--u));font-size:calc(15 * var(--u));padding:calc(8 * var(--u)) calc(12 * var(--u));border-radius:calc(10 * var(--u))}
+html[data-app="android"] .tg-h .n{font-size:calc(11 * var(--u))}
+html[data-app="android"] .ti{min-height:calc(44 * var(--u));font-size:calc(14 * var(--u));padding:calc(10 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)) calc(28 * var(--u));border-radius:calc(9 * var(--u));white-space:normal}
+html[data-app="android"] .ti.cur::before{left:calc(14 * var(--u))}
+
+/* ---------- 检索视图 ---------- */
+html[data-app="android"] .res-head{padding:calc(14 * var(--u)) calc(16 * var(--u)) calc(12 * var(--u))}
+html[data-app="android"] .res-title h2{font-size:calc(17 * var(--u))}
+html[data-app="android"] .filters{gap:calc(7 * var(--u));margin-top:calc(10 * var(--u));max-height:none;overflow:visible;flex-wrap:wrap}
+html[data-app="android"] .chip{font-size:calc(13 * var(--u));padding:calc(8 * var(--u)) calc(14 * var(--u))}
+html[data-app="android"] .res-sub{font-size:calc(12 * var(--u));margin-top:calc(8 * var(--u))}
+html[data-app="android"] .res-list{padding:calc(10 * var(--u)) calc(12 * var(--u)) calc(24 * var(--u))}
+html[data-app="android"] .card{
+  border-radius:var(--m-radius);padding:calc(14 * var(--u)) calc(16 * var(--u));margin-bottom:calc(10 * var(--u));
+  box-shadow:0 calc(1 * var(--u)) calc(3 * var(--u)) rgba(30,25,15,.05);
+}
+html[data-app="android"] .card:hover{transform:none;box-shadow:0 calc(1 * var(--u)) calc(3 * var(--u)) rgba(30,25,15,.05)}
+html[data-app="android"] .card:active{background:var(--accent-soft)}
+html[data-app="android"] .card-t{font-size:calc(15.5 * var(--u));line-height:1.55}
+html[data-app="android"] .card-m{font-size:calc(12 * var(--u));margin-top:calc(8 * var(--u))}
+html[data-app="android"] .snip{font-size:calc(13.5 * var(--u));line-height:1.75;max-height:none}
+html[data-app="android"] .res-empty{padding:calc(70 * var(--u)) calc(26 * var(--u));font-size:calc(14 * var(--u))}
+html[data-app="android"] .more-btn{min-height:calc(46 * var(--u));font-size:calc(13 * var(--u))}
+
+/* ---------- 阅读视图 ---------- */
+html[data-app="android"] .reader-empty{padding:calc(36 * var(--u)) calc(26 * var(--u));max-width:calc(420 * var(--u))}
+html[data-app="android"] .re-mark{width:calc(72 * var(--u));height:calc(72 * var(--u));border-radius:calc(20 * var(--u));font-size:calc(32 * var(--u))}
+html[data-app="android"] .reader-empty h2{font-size:calc(20 * var(--u))}
+html[data-app="android"] .reader-empty p{font-size:calc(14.5 * var(--u));line-height:1.9;margin-bottom:0}
+html[data-app="android"] .rd-bar{
+  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:calc(7 * var(--u));padding:calc(9 * var(--u)) calc(12 * var(--u));
+  scrollbar-width:none;
+}
+html[data-app="android"] .rd-bar::-webkit-scrollbar{display:none}
+html[data-app="android"] .rd-btn{
+  flex:0 0 auto;min-height:calc(40 * var(--u));border-radius:calc(20 * var(--u));padding:calc(8 * var(--u)) calc(14 * var(--u));
+  font-size:calc(13 * var(--u));background:var(--panel);
+}
+html[data-app="android"] .rd-scroll{padding:calc(22 * var(--u)) calc(20 * var(--u)) calc(70 * var(--u));scroll-behavior:smooth}
+html[data-app="android"] .rd-scroll h1{font-size:calc(calc(24 * var(--u)) * var(--font-scale));line-height:1.55}
+html[data-app="android"] .rd-meta{font-size:calc(12 * var(--u));gap:calc(6 * var(--u))}
+html[data-app="android"] .rd-meta span{padding:calc(4 * var(--u)) calc(11 * var(--u))}
+html[data-app="android"] .rd-toc{padding:calc(12 * var(--u)) calc(16 * var(--u));font-size:calc(14 * var(--u));max-height:none}
+html[data-app="android"] .rd-toc ul{columns:1}
+/* 条文改为「条号小标题 + 正文段落」，避免窄屏下 calc(74 * var(--u)) 条号列挤压正文 */
+html[data-app="android"] .rd-body{
+  font-size:calc(calc(17.5 * var(--u)) * var(--font-scale));line-height:1.95;text-align:left;
+}
+html[data-app="android"] .art{display:block;padding:calc(7 * var(--u)) 0;margin:0 0 calc(4 * var(--u))}
+html[data-app="android"] .art-no{
+  display:block;min-width:0;font-size:calc(calc(14 * var(--u)) * var(--font-scale));
+  margin-bottom:calc(3 * var(--u));color:var(--accent);
+}
+html[data-app="android"] .art-text{display:block}
+html[data-app="android"] .art-ops{display:none !important}
+html[data-app="android"] .art-note{margin:calc(10 * var(--u)) 0 calc(2 * var(--u));font-size:calc(13.5 * var(--u));line-height:1.8}
+html[data-app="android"] .law-h{font-size:calc(calc(20 * var(--u)) * var(--font-scale));margin:calc(30 * var(--u)) 0 calc(14 * var(--u));line-height:1.6}
+html[data-app="android"] h3.law-h,
+html[data-app="android"] h4.law-h{font-size:calc(calc(17 * var(--u)) * var(--font-scale))}
+html[data-app="android"] .plain{margin:calc(14 * var(--u)) 0;font-size:calc(calc(17.5 * var(--u)) * var(--font-scale));line-height:1.95}
+html[data-app="android"] .rd-end{font-size:calc(13 * var(--u));margin-top:calc(36 * var(--u))}
+
+/* ---------- 底部导航 ---------- */
+#m-tabs{
+  display:grid;grid-template-columns:repeat(2,1fr);align-items:stretch;
+  background:var(--panel);border-top:calc(1 * var(--u)) solid var(--line);
+  padding-bottom:var(--sa-bottom);
+}
+.mt{
+  border:0;background:transparent;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:calc(2 * var(--u));color:var(--muted);
+  font-size:calc(11.5 * var(--u));min-height:calc(52 * var(--u));padding:calc(5 * var(--u)) 0 calc(3 * var(--u));
+}
+.mt .mt-i{font-size:calc(20 * var(--u));line-height:1.15}
+.mt.on{color:var(--accent);font-weight:600}
+.mt:active{background:var(--accent-soft);border-radius:calc(12 * var(--u))}
+
+/* ---------- 「我的」面板 ---------- */
+#m-mine{background:var(--bg)}
+.mine-head{padding:calc(24 * var(--u)) calc(20 * var(--u)) calc(18 * var(--u));background:var(--panel);border-bottom:calc(1 * var(--u)) solid var(--line)}
+.mine-head h2{margin:0 0 calc(4 * var(--u));font-size:calc(20 * var(--u))}
+.mine-head p{margin:0;font-size:calc(12.5 * var(--u));color:var(--muted);line-height:1.8}
+.mine-group{margin:calc(16 * var(--u)) calc(14 * var(--u)) 0;background:var(--panel);border:calc(1 * var(--u)) solid var(--line);border-radius:var(--m-radius);overflow:hidden}
+.mine-group h3{margin:0;padding:calc(12 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u));font-size:calc(12 * var(--u));color:var(--muted);font-weight:600;letter-spacing:calc(.5 * var(--u))}
+.mi{
+  display:flex;align-items:center;gap:calc(12 * var(--u));width:100%;min-height:calc(54 * var(--u));
+  border:0;border-top:calc(1 * var(--u)) solid var(--line2);background:transparent;
+  padding:calc(10 * var(--u)) calc(16 * var(--u));font-size:calc(15 * var(--u));text-align:left;color:var(--fg);
+}
+.mi:first-of-type{border-top:0}
+.mi:active{background:var(--accent-soft)}
+.mi .mi-i{font-size:calc(18 * var(--u));color:var(--accent);width:calc(24 * var(--u));text-align:center}
+.mi .mi-arrow{margin-left:auto;color:var(--muted);font-size:calc(15 * var(--u))}
+.mi .mi-val{margin-left:auto;color:var(--muted);font-size:calc(12.5 * var(--u))}
+.mine-foot{padding:calc(22 * var(--u)) calc(20 * var(--u)) calc(30 * var(--u));text-align:center;color:var(--muted);font-size:calc(11.5 * var(--u));line-height:1.9}
+
+/* ---------- 弹窗 / 提示 ---------- */
+html[data-app="android"] .modal{width:calc(100vw - calc(24 * var(--u)));max-height:86vh;border-radius:calc(18 * var(--u))}
+html[data-app="android"] .modal-head{padding:calc(16 * var(--u)) calc(18 * var(--u))}
+html[data-app="android"] .modal-body{padding:calc(16 * var(--u)) calc(18 * var(--u));font-size:calc(14 * var(--u));line-height:1.9}
+html[data-app="android"] .modal-foot{padding:calc(12 * var(--u)) calc(16 * var(--u));gap:calc(10 * var(--u))}
+html[data-app="android"] .mbtn{min-height:calc(42 * var(--u));font-size:calc(14 * var(--u));border-radius:calc(10 * var(--u))}
+html[data-app="android"] .toast{bottom:calc(var(--m-tab-h) + var(--sa-bottom) + calc(18 * var(--u)));font-size:calc(13.5 * var(--u));border-radius:calc(20 * var(--u))}
+html[data-app="android"] .klist{grid-template-columns:1fr}
+html[data-app="android"] .kv{grid-template-columns:calc(88 * var(--u)) 1fr;font-size:calc(13 * var(--u))}
+html[data-app="android"] .net-links{grid-template-columns:1fr}
+
+/* ---------- 屏幕自适应：设计单位等比缩放 + 居中内容列 ----------
+ * 手机上一切按 1 设计单位 = 1 CSS 像素渲染（与逐项打磨过的手机布局完全一致）；
+ * 视口超过 420px 后所有字号、间距、圆角、触控区按同一系数 --u 放大，
+ * 到 554px 封顶 1.32 倍，保证平板 / 横屏 / 折叠屏的视觉密度与手机一致，
+ * 而不是把固定 px 的手机界面横向拉宽。
+ * 内容列固定 420 设计单位并居中，宽屏两侧留白、边缘对齐，避免元素被无限拉伸。 */
+html[data-app="android"]{
+  --u:clamp(1px, calc(100vw / 420), 1.32px);
+  --col:calc(420 * var(--u));
+}
+html[data-app="android"] #nav > *,
+html[data-app="android"] #results > *,
+html[data-app="android"] #m-mine > *{
+  width:100%;max-width:var(--col);margin-left:auto;margin-right:auto;box-sizing:border-box;
+}
+/* 品牌栏保持通栏：图标始终贴近屏幕左边缘，标题始终屏幕居中（与手机一致） */
+html[data-app="android"] .searchbox{max-width:var(--col);margin-left:auto;margin-right:auto}
+html[data-app="android"] .rd-scroll > *,
+html[data-app="android"] .reader-empty{max-width:var(--col);margin-left:auto;margin-right:auto}
+html[data-app="android"] .modal{max-width:var(--col)}
+
+/* 宽屏底栏两项收拢在屏幕中部，避免分列两端（600px 以下保持各占一半，便于单手拇指操作） */
+@media (min-width:600px){
+  #m-tabs{display:flex;justify-content:center;gap:calc(16 * var(--u))}
+  .mt{flex:0 0 calc(140 * var(--u))}
+}
+
+/* ---------- 结果页分类：按内置法律全文重新分组，默认折叠让出结果空间 ---------- */
+html[data-app="android"] .filters{display:block;margin-top:calc(10 * var(--u))}
+.mf-row,.mf-cats{display:flex;flex-wrap:wrap;gap:calc(7 * var(--u))}
+.mf-cats{margin-top:calc(9 * var(--u))}
+.mf-cats .chip i{font-style:normal;opacity:.68;font-size:calc(11.5 * var(--u));margin-left:calc(2 * var(--u))}
+.mf-toggle{
+  display:flex;align-items:center;gap:calc(8 * var(--u));width:100%;
+  margin-top:calc(10 * var(--u));padding:calc(9 * var(--u)) calc(12 * var(--u));
+  border:calc(1 * var(--u)) solid var(--line);border-radius:calc(10 * var(--u));
+  background:var(--panel2);color:var(--fg2);font-size:calc(13 * var(--u));text-align:left;
+}
+.mf-toggle:active{background:var(--accent-soft);color:var(--accent)}
+.mf-n{margin-left:auto;color:var(--muted);font-size:calc(11.5 * var(--u))}
+
+/* ---------- 检索历史：超过一行折叠，点「展开」显示全部 ---------- */
+html[data-app="android"] .ns-ops{display:flex;align-items:center;gap:calc(8 * var(--u));margin-left:auto}
+html[data-app="android"] #m-hist-toggle{color:var(--accent)}
+html[data-app="android"] .nav-history.m-clamped{max-height:calc(40 * var(--u));overflow:hidden}
+html[data-app="android"] .nav-history.m-expanded{max-height:none;overflow:visible}

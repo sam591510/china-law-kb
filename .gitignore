@@ -8,13 +8,17 @@ sync-state.json
 # --- launcher with hard-coded local absolute path ---
 StartupLauncher.vbs
 
-# --- build outputs: exe / .app / zip are published as GitHub Release assets ---
+# --- build outputs: exe / .app / zip / apk are published as GitHub Release assets ---
 *.exe
+*.exe.bak*
+*.apk
 sea-config.json
 sea-prep.blob
 dist/
 .mac-node/
 app/*.icns
+android/build/
+android/*.keystore
 
 # --- temporary verification / debugging scripts ---
 _*.js
